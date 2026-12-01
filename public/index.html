@@ -1618,10 +1618,6 @@ function renderMe(){
   html += '<div class="card"><div class="mrow" style="border:0;padding:2px 0"><div class="tx"><b>'+L('语言设置','Language')+'</b><small>'+L('随时切换界面语言','Switch interface language anytime')+'</small></div>'+
     '<div class="rt"><div class="seg"><button class="'+(state.lang==='cn'?'on':'')+'" data-act="setLang" data-v="cn">简体中文</button><button class="'+(state.lang==='en'?'on':'')+'" data-act="setLang" data-v="en">English</button></div></div></div></div>';
 
-  html += '<div class="card" style="display:flex;align-items:center;gap:10px;justify-content:space-between">'+
-    '<div><b style="font-size:13px">'+L('管理后台','Admin console')+'</b><div style="font-size:10.5px;color:var(--t3)">'+L('赛事 / 用户 / 投注 / 账单','Matches · Users · Bets · Ledger')+'</div></div>'+
-    '<a class="btn btn-o" href="/admin" target="_blank" style="text-decoration:none">'+L('进入','Open')+'</a></div>';
-
   html += '<div class="notice" style="padding-bottom:10px">'+L('账号、余额、投注与账单均保存在平台服务器数据库，换设备登录数据一致。','Your account, balance, bets and ledger are stored on the server and follow you across devices.')+'</div>';
   html += '</div></main>';
   return html;
