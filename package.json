@@ -1,0 +1,17 @@
+{
+  "name": "xsports-football",
+  "version": "1.0.0",
+  "private": true,
+  "description": "休闲体育 · 足球赛事平台（Express + Postgres 独立数据库）",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

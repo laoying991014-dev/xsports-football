@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>休闲体育 · 管理后台</title>
+<style>
+:root{--bg:#10151D;--card:#1B2430;--card2:#151D27;--line:#2A3546;--t1:#EAF0F8;--t2:#93A3B8;--t3:#64748B;--green:#00C878;--red:#FF4D5E;--amber:#FFB020}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t1);font:14px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--green);text-decoration:none}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+.hd{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--card2);border:1px solid var(--line);border-radius:14px;margin-bottom:18px}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#00C878,#0A8F5C);display:grid;place-items:center;font-weight:800;color:#04231A;font-size:13px}
+.hd b{font-size:15px}
+.hd .sub{font-size:11.5px;color:var(--t3)}
+.hd .sp{flex:1}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--t1);border-radius:9px;padding:8px 14px;font-size:12.5px;cursor:pointer;transition:.15s}
+.btn:hover{border-color:#3D4A5E}
+.btn-p{background:linear-gradient(135deg,#00C878,#0AA968);border:none;color:#052A1D;font-weight:700}
+.btn-o{background:transparent}
+.btn-s{padding:5px 10px;font-size:11.5px;border-radius:7px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi .k{font-size:11.5px;color:var(--t3)}
+.kpi .v{font-size:23px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.card-hd{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.card-hd b{font-size:13.5px}
+.card-hd .sp{flex:1}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid rgba(42,53,70,.6);white-space:nowrap}
+th{color:var(--t3);font-weight:600;font-size:11.5px;background:rgba(21,29,39,.7);position:sticky;top:0}
+tr:hover td{background:rgba(255,255,255,.02)}
+.tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:700}
+.tag-live{background:rgba(255,77,94,.14);color:#FF8A96;border:1px solid rgba(255,77,94,.35)}
+.tag-up{background:rgba(147,163,184,.12);color:var(--t2);border:1px solid var(--line)}
+.tag-ft{background:rgba(0,200,120,.13);color:#5CF5B8;border:1px solid rgba(0,200,120,.32)}
+.tag-pending{background:rgba(255,176,32,.13);color:#FFCB61;border:1px solid rgba(255,176,32,.32)}
+.tag-won{background:rgba(0,200,120,.13);color:#5CF5B8;border:1px solid rgba(0,200,120,.32)}
+.tag-lost{background:rgba(255,77,94,.13);color:#FF8A96;border:1px solid rgba(255,77,94,.32)}
+input,select{background:var(--card2);border:1px solid var(--line);color:var(--t1);border-radius:8px;padding:7px 10px;font-size:12.5px;outline:none;width:100%}
+input:focus,select:focus{border-color:rgba(0,200,120,.55)}
+.login{max-width:360px;margin:14vh auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 24px}
+.login h1{font-size:17px;margin-bottom:6px}
+.login p{font-size:12px;color:var(--t3);margin-bottom:20px}
+.field{margin-bottom:13px}
+.field label{display:block;font-size:11.5px;color:var(--t3);margin-bottom:6px}
+.err{color:#FF8A96;font-size:12px;min-height:18px;margin-top:4px}
+.foot{margin-top:22px;font-size:11.5px;color:var(--t3);text-align:center}
+.bar{display:flex;gap:8px;align-items:center}
+.muted{color:var(--t3)}
+.pill{padding:3px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;color:var(--t2)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+var state = { user: null, tab: 'matches', matches: [], bets: [], stats: null };
+
+function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function fmt(n){ return Number(n || 0).toLocaleString('en-US'); }
+function api(path, opt){
+  opt = opt || {};
+  opt.headers = Object.assign({'Content-Type':'application/json'}, opt.headers || {});
+  opt.credentials = 'same-origin';
+  return fetch(path, opt).then(function(r){
+    if(r.status === 401){ logoutView(); throw new Error('unauthorized'); }
+    return r.json().then(function(d){ if(!r.ok) throw new Error(d.error || 'request failed'); return d; });
+  });
+}
+
+function loginView(msg){
+  document.getElementById('app').innerHTML =
+    '<div class="login"><h1>管理后台登录</h1><p>休闲体育 · 足球赛事平台 · 独立数据库</p>' +
+    '<div class="field"><label>管理员账号</label><input id="u" autocomplete="username" placeholder="admin"></div>' +
+    '<div class="field"><label>密码</label><input id="p" type="password" autocomplete="current-password" placeholder="••••••••"></div>' +
+    '<div class="err" id="e">' + esc(msg || '') + '</div>' +
+    '<button class="btn btn-p" style="width:100%;padding:11px;font-size:13.5px" id="go">登录后台</button>' +
+    '<div class="foot">账号密码由服务端环境变量配置，登录后写入 HttpOnly 会话</div></div>';
+  function submit(){
+    var u = document.getElementById('u').value.trim();
+    var p = document.getElementById('p').value;
+    if(!u || !p){ document.getElementById('e').textContent = '请输入账号和密码'; return; }
+    api('/api/admin/login', {method:'POST', body: JSON.stringify({username:u, password:p})})
+      .then(function(){ state.user = u; load(); })
+      .catch(function(err){ document.getElementById('e').textContent = '账号或密码不正确'; });
+  }
+  document.getElementById('go').onclick = submit;
+  document.getElementById('app').addEventListener('keydown', function(e){ if(e.key === 'Enter') submit(); });
+}
+
+function logoutView(){ state.user = null; loginView(); }
+
+function header(){
+  return '<div class="hd"><div class="logo">TY</div><div><b>休闲体育 · 管理后台</b>' +
+    '<div class="sub">独立 Supabase 数据库 · 服务端会话鉴权</div></div><div class="sp"></div>' +
+    '<span class="pill">admin：' + esc(state.user) + '</span>' +
+    '<button class="btn btn-o btn-s" id="out">退出</button></div>';
+}
+
+function kpis(){
+  var s = state.stats || {};
+  return '<div class="grid">' +
+    kpi('赛事总数', fmt(s.matches)) + kpi('进行中', fmt(s.live)) +
+    kpi('投注单数', fmt(s.bets)) + kpi('累计虚拟投注', fmt(s.stake)) +
+    kpi('球队资料', fmt(s.teams)) + kpi('资讯条数', fmt(s.news)) + '</div>';
+}
+function kpi(k, v){ return '<div class="kpi"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
+
+function tabs(){
+  var t = state.tab;
+  function cls(k){ return 'btn btn-s' + (t === k ? ' btn-p' : ' btn-o'); }
+  return '<div class="bar" style="margin-bottom:14px">' +
+    '<button class="' + cls('matches') + '" data-tab="matches">赛事管理</button>' +
+    '<button class="' + cls('bets') + '" data-tab="bets">投注记录</button>' +
+    '<a class="btn btn-o btn-s" href="/" target="_blank">打开前台</a></div>';
+}
+
+function matchesView(){
+  var rows = state.matches.map(function(m){
+    return '<tr data-id="' + esc(m.id) + '">' +
+      '<td>' + esc(m.id) + '</td><td>' + esc(m.lg) + '</td>' +
+      '<td>' + esc(m.h) + ' vs ' + esc(m.a) + '</td>' +
+      '<td><select data-f="st" style="width:92px">' +
+        opt('up', '未开始', m.st) + opt('live', '进行中', m.st) + opt('ft', '已结束', m.st) +
+      '</select></td>' +
+      '<td><input data-f="sc" style="width:64px" value="' + (m.sc ? m.sc[0] + ':' + m.sc[1] : '') + '" placeholder="0:0"></td>' +
+      '<td><input data-f="min" style="width:52px" value="' + (m.min || 0) + '"></td>' +
+      '<td><input data-f="time" style="width:66px" value="' + esc(m.time) + '"></td>' +
+      '<td><input data-f="venue" style="width:150px" value="' + esc(m.venue) + '"></td>' +
+      '<td><button class="btn btn-p btn-s" data-save>保存</button></td></tr>';
+  }).join('');
+  return '<div class="card"><div class="card-hd"><b>赛事管理</b><span class="muted" style="font-size:11.5px">修改状态 / 比分 / 时间后点击保存，立即生效</span><div class="sp"></div>' +
+    '<span class="muted" style="font-size:11.5px">共 ' + state.matches.length + ' 场</span></div>' +
+    '<div style="max-height:58vh;overflow:auto"><table><thead><tr><th>编号</th><th>联赛</th><th>对阵</th><th>状态</th><th>比分</th><th>分钟</th><th>开赛</th><th>场地</th><th></th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table></div></div>';
+}
+function opt(v, label, cur){ return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + label + '</option>'; }
+
+function betsView(){
+  if(!state.bets.length) return '<div class="card"><div class="card-hd"><b>投注记录</b></div><div style="padding:26px;color:var(--t3);font-size:12.5px">暂无投注记录</div></div>';
+  var rows = state.bets.map(function(b){
+    var items = (b.items || []).map(function(i){ return esc(i.mid || '') + ' · ' + esc(i.pk || ''); }).join('，');
+    return '<tr><td>' + esc(b.ticket) + '</td><td>' + items + '</td>' +
+      '<td>' + fmt(b.stake) + '</td><td>' + fmt(b.ret) + '</td>' +
+      '<td><span class="tag tag-' + esc(b.status) + '">' + esc(b.status) + '</span></td>' +
+      '<td class="muted">' + esc((b.createdAt || '').slice(0, 16).replace('T', ' ')) + '</td>' +
+      '<td><select data-bet="' + b.id + '" style="width:86px">' +
+        opt('pending', '待结算', b.status) + opt('won', '已中奖', b.status) + opt('lost', '未中', b.status) + opt('void', '已取消', b.status) +
+      '</select></td></tr>';
+  }).join('');
+  return '<div class="card"><div class="card-hd"><b>投注记录</b><div class="sp"></div><span class="muted" style="font-size:11.5px">最新 ' + state.bets.length + ' 条</span></div>' +
+    '<div style="max-height:58vh;overflow:auto"><table><thead><tr><th>投注编号</th><th>选项</th><th>金额</th><th>预计返还</th><th>状态</th><th>时间</th><th>改状态</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table></div></div>';
+}
+
+function render(){
+  var app = document.getElementById('app');
+  app.innerHTML = header() + kpis() + tabs() + (state.tab === 'matches' ? matchesView() : betsView());
+  document.getElementById('out').onclick = function(){ api('/api/admin/logout', {method:'POST'}).then(logoutView); };
+  App.afterRender();
+}
+
+var App = {
+  afterRender: function(){
+    document.querySelectorAll('[data-tab]').forEach(function(b){
+      b.onclick = function(){ state.tab = b.getAttribute('data-tab'); if(state.tab === 'bets') loadBets(); render(); };
+    });
+    document.querySelectorAll('[data-save]').forEach(function(btn){
+      btn.onclick = function(){
+        var tr = btn.closest('tr');
+        var id = tr.getAttribute('data-id');
+        var body = {};
+        tr.querySelectorAll('[data-f]').forEach(function(el){
+          var f = el.getAttribute('data-f');
+          if(f === 'sc'){
+            var v = el.value.trim();
+            body.sc = v ? v.split(':').map(function(x){ return parseInt(x, 10) || 0; }) : null;
+          } else if(f === 'min'){ body.min = parseInt(el.value, 10) || 0; }
+          else { body[f] = el.value; }
+        });
+        api('/api/admin/matches/' + encodeURIComponent(id), {method:'PATCH', body: JSON.stringify(body)})
+          .then(function(){ btn.textContent = '已保存'; setTimeout(function(){ btn.textContent = '保存'; }, 1200); loadStats(); });
+      };
+    });
+    document.querySelectorAll('[data-bet]').forEach(function(sel){
+      sel.onchange = function(){
+        api('/api/admin/bets/' + sel.getAttribute('data-bet'), {method:'PATCH', body: JSON.stringify({status: sel.value})})
+          .then(function(){ loadStats(); });
+      };
+    });
+  }
+};
+
+function loadStats(){ return api('/api/admin/stats').then(function(s){ state.stats = s; render(); }); }
+function loadMatches(){ return api('/api/admin/matches').then(function(d){ state.matches = d; }); }
+function loadBets(){ return api('/api/admin/bets?limit=50').then(function(d){ state.bets = d; }).then(render); }
+function load(){
+  return Promise.all([loadMatches(), loadStats()])
+    .then(function(){ if(state.tab === 'bets') return loadBets(); render(); })
+    .catch(function(err){ if(err.message !== 'unauthorized') console.error(err); });
+}
+
+api('/api/admin/session').then(function(s){
+  if(s.loggedIn){ state.user = s.user; load(); } else { loginView(); }
+}).catch(function(){ loginView(); });
+</script>
+</body>
+</html>

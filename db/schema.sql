@@ -1,0 +1,56 @@
+-- 休闲体育 · 数据表结构（独立数据库）
+create table if not exists teams (
+  id text primary key,
+  cn text not null,
+  en text not null,
+  ab text not null,
+  c1 text,
+  c2 text,
+  logo text
+);
+
+create table if not exists matches (
+  id text primary key,
+  lg text not null,
+  h text not null references teams(id),
+  a text not null references teams(id),
+  st text not null default 'up',
+  min integer default 0,
+  sc_h integer,
+  sc_a integer,
+  day text,
+  time text,
+  venue text,
+  ref text,
+  odds jsonb not null default '{}'::jsonb,
+  created_at timestamptz default now()
+);
+
+create table if not exists news (
+  id serial primary key,
+  tag text,
+  cn text,
+  en text,
+  time text,
+  views text,
+  created_at timestamptz default now()
+);
+
+create table if not exists bets (
+  id bigserial primary key,
+  ticket text unique not null,
+  client text,
+  items jsonb not null,
+  stake numeric not null,
+  ret numeric default 0,
+  status text not null default 'pending',
+  created_at timestamptz default now()
+);
+
+create table if not exists settings (
+  key text primary key,
+  value jsonb not null
+);
+
+create index if not exists bets_created_idx on bets (created_at desc);
+create index if not exists matches_lg_idx on matches (lg);

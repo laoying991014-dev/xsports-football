@@ -1,0 +1,2234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#10151D">
+<title>休闲体育 · 足球赛事数据平台</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Barlow:wght@500;600;700&display=swap">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#10151D;--bg-deep:#0B0F16;--card:#1B2430;--card2:#212D3B;
+  --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
+  --green:#00C878;--green-soft:rgba(0,200,120,.12);--red:#FF4D5E;--amber:#FFB020;--blue:#4C8DFF;
+  --t1:#FFFFFF;--t2:#9AA9BC;--t3:#5F6E85;
+  --r:16px;--nav-h:64px;
+}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--t1);font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-size:14px;line-height:1.55;letter-spacing:.01em;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(80% 50% at 50% -10%,rgba(0,200,120,.10),transparent 60%)}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;border:0;background:none;color:inherit;cursor:pointer;font-size:14px}
+input{font-family:inherit}
+svg,img{display:block}
+::-webkit-scrollbar{height:6px;width:6px}
+::-webkit-scrollbar-thumb{background:#2A3746;border-radius:4px}
+.num{font-family:"Barlow","Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{width:100%;max-width:1160px;margin:0 auto;padding:0 16px;position:relative;z-index:1}
+main{padding:14px 0 calc(var(--nav-h) + 40px)}
+
+/* ---------- header ---------- */
+.header{position:sticky;top:0;z-index:80;background:rgba(11,15,22,.82);
+  -webkit-backdrop-filter:saturate(150%) blur(16px);backdrop-filter:saturate(150%) blur(16px);border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;gap:12px;height:60px}
+.logo{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.logo .mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(150deg,#00E68C,#008A5C);
+  display:grid;place-items:center;box-shadow:0 6px 16px rgba(0,200,120,.3)}
+.logo b{font-size:17px;font-weight:900;letter-spacing:.08em;display:block;line-height:1.15}
+.logo .tl{font-size:9px;color:var(--t3);letter-spacing:.26em;display:block;margin-top:1px}
+.hnav{display:none;align-items:center;gap:2px}
+.hnav a{padding:7px 12px;border-radius:9px;color:var(--t2);font-size:13.5px;white-space:nowrap}
+.hnav a.on{color:#fff;background:var(--green-soft)}
+.hnav a:hover{color:#fff}
+.hact{margin-left:auto;display:flex;align-items:center;gap:7px}
+.icon-btn{width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  display:grid;place-items:center;position:relative;flex:0 0 auto}
+.icon-btn:hover{background:rgba(255,255,255,.09)}
+.icon-btn .bdg{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:9px;background:var(--red);
+  font-size:10px;display:grid;place-items:center;padding:0 4px;font-weight:700;line-height:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;border-radius:10px;
+  font-size:13px;font-weight:600;white-space:nowrap;transition:.16s}
+.btn:active{transform:scale(.97)}
+.btn-p{background:linear-gradient(140deg,#00D383,#00A66A);color:#04170F;box-shadow:0 8px 18px rgba(0,200,120,.22)}
+.btn-p:hover{filter:brightness(1.06)}
+.btn-o{border:1px solid rgba(255,255,255,.16);color:#fff;background:rgba(255,255,255,.04)}
+.btn-o:hover{background:rgba(255,255,255,.09)}
+.btn-plain{color:var(--t2);padding:0 8px}
+.btn-lg{height:46px;padding:0 26px;font-size:15px;border-radius:12px}
+.lang{height:34px;padding:0 11px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);
+  color:var(--t2);font-size:12px;font-weight:600;letter-spacing:.04em}
+.lang:hover{color:#fff;border-color:rgba(0,200,120,.4)}
+
+/* ---------- hero ---------- */
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:18px;border:1px solid rgba(0,200,120,.2);
+  background:radial-gradient(120% 100% at 88% 0%,rgba(0,200,120,.22),transparent 55%),
+             radial-gradient(90% 120% at -5% 115%,rgba(0,90,220,.18),transparent 60%),
+             linear-gradient(160deg,#182330,#0C1117);box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.hero .stripes{position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.033) 0 34px,transparent 34px 68px);
+  pointer-events:none;mask-image:linear-gradient(180deg,rgba(0,0,0,.9),transparent)}
+.hero .ringc{position:absolute;right:-70px;top:46%;transform:translateY(-50%);width:250px;height:250px;
+  border:1px solid rgba(255,255,255,.07);border-radius:50%;pointer-events:none}
+.hero .ringc::after{content:"";position:absolute;inset:46px;border:1px dashed rgba(255,255,255,.05);border-radius:50%}
+.hero-top{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--t2)}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:20px;font-size:10.5px;
+  font-weight:600;letter-spacing:.04em;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.pill-green{background:var(--green-soft);border-color:rgba(0,200,120,.4);color:#57F0B4}
+.pill-red{background:rgba(255,77,94,.14);border-color:rgba(255,77,94,.35);color:#FF808C}
+.pill-live{display:inline-flex;align-items:center;gap:6px;background:rgba(255,77,94,.14);border:1px solid rgba(255,77,94,.35);
+  color:#FF808C;height:22px;padding:0 8px;border-radius:20px;font-size:10.5px;font-weight:700}
+.pill-live i{width:5px;height:5px;border-radius:50%;background:#FF4D5E;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+
+.hsb{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:16px 0 14px}
+.hsb-team{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.hsb-team .nm{font-size:13px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hsb-team .rl{font-size:10px;color:var(--t3)}
+.hsb-mid{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 6px}
+.hsb-sc{display:flex;align-items:center;gap:9px;font-family:"Barlow",sans-serif;font-size:36px;font-weight:700;line-height:1;letter-spacing:.02em}
+.hsb-sc .c{color:var(--t3);font-size:26px;margin-top:-4px}
+.hsb-note{font-size:10.5px;color:var(--t2);letter-spacing:.06em}
+.hero-odds{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.ho{display:flex;align-items:center;justify-content:space-between;padding:9px 11px;border-radius:10px;
+  background:rgba(10,16,22,.5);border:1px solid rgba(255,255,255,.09);font-size:11px;color:var(--t2)}
+.ho b{font-family:"Barlow",sans-serif;font-size:14px;color:#fff}
+.ho.on{background:rgba(0,200,120,.16);border-color:rgba(0,200,120,.55)}
+.ho.on b{color:#5CF5B8}
+.hero-foot{position:relative;display:flex;align-items:center;gap:10px}
+.hero-foot .meta{font-size:11px;color:var(--t3);display:flex;gap:10px;flex-wrap:wrap}
+.hero-foot .btn{margin-left:auto}
+
+/* ---------- section ---------- */
+.sec{margin-top:22px}
+.sec-h{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.sec-h .bar{width:3px;height:15px;border-radius:2px;background:var(--green);box-shadow:0 0 10px rgba(0,200,120,.6)}
+.sec-h h2{margin:0;font-size:16.5px;font-weight:800;letter-spacing:.03em}
+.sec-h .cnt{font-size:11px;color:var(--t3);background:rgba(255,255,255,.06);padding:1px 7px;border-radius:20px}
+.sec-h .more{margin-left:auto;color:var(--t3);font-size:12px;display:flex;align-items:center;gap:3px}
+.sec-h .more:hover{color:var(--green)}
+
+/* ---------- chips ---------- */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px;margin:0 -16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;height:34px;padding:0 14px;border-radius:11px;background:rgba(255,255,255,.045);
+  border:1px solid var(--line);color:var(--t2);font-size:13px;transition:.15s;display:inline-flex;align-items:center;gap:5px}
+.chip:hover{color:#fff;border-color:var(--line2)}
+.chip.on{background:linear-gradient(140deg,rgba(0,200,120,.24),rgba(0,200,120,.08));border-color:rgba(0,200,120,.5);color:#fff;font-weight:600}
+
+/* ---------- match card ---------- */
+.list{display:grid;gap:12px}
+.mcard{position:relative;background:linear-gradient(165deg,var(--card),#182130);border:1px solid var(--line);
+  border-radius:var(--r);padding:13px;cursor:pointer;transition:.18s;overflow:hidden}
+.mcard:hover{border-color:rgba(0,200,120,.35);transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.4)}
+.mcard::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:transparent;transition:.18s}
+.mcard:hover::after{background:var(--green)}
+.mc-top{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--t2);flex-wrap:wrap}
+.mc-lg{display:flex;align-items:center;gap:6px;font-weight:500}
+.mc-lg i{width:6px;height:6px;border-radius:2px;background:var(--green)}
+.mc-top .st{margin-left:auto}
+.state{font-size:10.5px;padding:2px 8px;border-radius:20px;font-weight:600;letter-spacing:.03em;white-space:nowrap}
+.state.live{background:rgba(255,77,94,.15);color:#FF707D;border:1px solid rgba(255,77,94,.32)}
+.state.up{background:rgba(255,255,255,.06);color:var(--t2);border:1px solid var(--line)}
+.state.ft{background:rgba(255,255,255,.05);color:var(--t3);border:1px solid var(--line)}
+.mc-body{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-top:13px}
+.team{display:flex;align-items:center;gap:8px;min-width:0}
+.team.away{flex-direction:row-reverse}
+.team .nm{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team.away .nm{text-align:right}
+.sc{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:9px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
+.sc b{font-family:"Barlow",sans-serif;font-size:21px;font-weight:700;line-height:1;min-width:14px;text-align:center}
+.sc .c{color:var(--t3);font-size:16px}
+.sc .vs{font-size:11px;color:var(--t3);letter-spacing:.06em}
+.sc.live{border-color:rgba(255,77,94,.3);background:rgba(255,77,94,.08)}
+.sc.live b{color:#FF8A94}
+.mc-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:11px}
+.od{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;border-radius:9px;
+  background:rgba(255,255,255,.042);border:1px solid var(--line);font-size:10.5px;color:var(--t2);transition:.14s}
+.od em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.od b{font-family:"Barlow",sans-serif;font-size:13px;color:var(--t1);font-weight:600;flex:0 0 auto;margin-left:4px}
+.od:hover{border-color:rgba(0,200,120,.35)}
+.od.on{background:rgba(0,200,120,.16);border-color:rgba(0,200,120,.55)}
+.od.on b{color:#5CF5B8}
+.mc-foot{display:flex;align-items:center;gap:12px;margin-top:9px;font-size:10.5px;color:var(--t3)}
+.mc-foot .ln{display:inline-flex;gap:4px;align-items:center}
+.mc-foot .ln b{color:var(--t2);font-weight:500;font-family:"Barlow",sans-serif}
+.mc-foot .go{margin-left:auto;color:var(--green);font-weight:600;display:inline-flex;align-items:center;gap:2px}
+
+/* ---------- league grid ---------- */
+.lgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.lcard{display:flex;align-items:center;gap:10px;padding:12px;border-radius:13px;background:var(--card);
+  border:1px solid var(--line);transition:.16s;cursor:pointer}
+.lcard:hover{border-color:rgba(0,200,120,.3);background:var(--card2)}
+.lcard .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:800;
+  font-family:"Barlow",sans-serif;color:#fff;flex:0 0 auto;letter-spacing:.02em}
+.lcard .tx{min-width:0}
+.lcard .tx b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcard .tx small{font-size:10.5px;color:var(--t3);display:block}
+
+/* ---------- news ---------- */
+.news{display:grid;gap:10px}
+.nitem{display:flex;gap:11px;padding:11px;border-radius:13px;background:var(--card);border:1px solid var(--line);transition:.16s}
+.nitem:hover{border-color:rgba(0,200,120,.28)}
+.nitem .thumb{width:64px;height:64px;border-radius:9px;flex:0 0 auto;position:relative;overflow:hidden;
+  background:linear-gradient(140deg,#243244,#141C26);display:grid;place-items:center}
+.nitem .thumb span{font-family:"Barlow",sans-serif;font-size:11px;font-weight:700;color:rgba(0,200,120,.9);letter-spacing:.1em}
+.nitem .info{min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+.nitem .info b{font-size:13px;font-weight:500;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nitem .info small{font-size:10.5px;color:var(--t3);margin-top:6px}
+
+/* ---------- insight ---------- */
+.igrid{display:grid;gap:10px}
+.icard{padding:13px;border-radius:13px;background:var(--card);border:1px solid var(--line)}
+.icard .t{font-size:11.5px;color:var(--t3);display:flex;align-items:center;gap:6px}
+.icard .v{font-family:"Barlow",sans-serif;font-size:24px;font-weight:700;margin-top:2px}
+.icard .v span{font-size:12px;color:var(--t3);font-family:"Noto Sans SC";margin-left:3px}
+
+/* ---------- bottom nav ---------- */
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:90;background:rgba(9,13,19,.95);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom)}
+.bnav .in{display:flex;max-width:660px;margin:0 auto;height:var(--nav-h)}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  color:var(--t3);font-size:11px;position:relative;transition:.15s}
+.bnav a span{line-height:1}
+.bnav a.on{color:var(--green);font-weight:600}
+.bnav a.on svg{filter:drop-shadow(0 0 10px rgba(0,200,120,.45))}
+.bnav a .ctrl{position:absolute;top:-1px;width:26px;height:2px;border-radius:2px;background:transparent}
+.bnav a.on .ctrl{background:var(--green);box-shadow:0 0 10px rgba(0,200,120,.8)}
+
+/* ---------- slip bar ---------- */
+.slipbar{position:fixed;left:0;right:0;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));z-index:85;padding:0 12px 8px;pointer-events:none}
+.slipbar .in{pointer-events:auto;max-width:636px;margin:0 auto;display:flex;align-items:center;gap:10px;
+  background:rgba(23,33,45,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border:1px solid rgba(0,200,120,.4);border-radius:14px;padding:9px 11px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.slipbar .tx{min-width:0}
+.slipbar .tx b{font-size:12.5px;display:block;font-weight:600}
+.slipbar .tx small{font-size:10.5px;color:var(--t2);display:block}
+.slipbar .tx small em{font-style:normal;color:var(--green);font-family:"Barlow",sans-serif;font-weight:600}
+
+/* ---------- general cards ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.card+.card{margin-top:12px}
+.subtabs{display:flex;gap:4px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:11px;padding:3px;overflow-x:auto;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs button{flex:1 0 auto;padding:6px 12px;border-radius:8px;font-size:12.5px;color:var(--t2);white-space:nowrap}
+.subtabs button.on{background:rgba(0,200,120,.16);color:#fff;font-weight:600}
+.empty{text-align:center;padding:44px 16px;color:var(--t3)}
+.empty svg{margin:0 auto 12px;opacity:.5}
+.empty b{display:block;color:var(--t2);font-size:14px;margin-bottom:4px;font-weight:600}
+
+/* ---------- detail ---------- */
+.dbar{display:flex;align-items:center;gap:10px;height:52px}
+.dbar .back{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);display:grid;place-items:center}
+.dbar .ti{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbar .sp{margin-left:auto;display:flex;gap:6px}
+.sboard{position:relative;overflow:hidden;border-radius:20px;padding:16px;border:1px solid rgba(0,200,120,.18);
+  background:radial-gradient(110% 90% at 50% -20%,rgba(0,200,120,.2),transparent 60%),linear-gradient(160deg,#182330,#0C1117)}
+.sboard .stripes{position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 30px,transparent 30px 60px);pointer-events:none}
+.sb-top{position:relative;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--t2);flex-wrap:wrap}
+.sb-main{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:14px 0}
+.sb-team{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0}
+.sb-team .nm{font-size:12.5px;font-weight:600;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-team .frm{font-size:9.5px;color:var(--t3);letter-spacing:.1em}
+.sb-mid{display:flex;flex-direction:column;align-items:center;gap:6px}
+.sb-sc{display:flex;align-items:center;gap:8px;font-family:"Barlow",sans-serif;font-size:34px;font-weight:700;line-height:1}
+.sb-sc .c{color:var(--t3);font-size:24px;margin-top:-3px}
+.sb-sc.pre{font-size:20px;color:var(--t2);letter-spacing:.12em}
+.sb-sub{font-size:10px;color:var(--t3);text-align:center}
+.tabs{position:sticky;top:60px;z-index:70;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;
+  background:rgba(13,18,25,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);margin:14px -16px 0;padding:0 16px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;padding:11px 12px;font-size:13px;color:var(--t2);position:relative;white-space:nowrap}
+.tabs button.on{color:#fff;font-weight:600}
+.tabs button.on::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;
+  background:var(--green);box-shadow:0 0 10px rgba(0,200,120,.7)}
+.tabpane{padding-top:16px}
+.statrow{display:grid;grid-template-columns:36px 1fr 36px;gap:11px;align-items:center;margin-bottom:13px;font-size:12px}
+.statrow .v{font-family:"Barlow",sans-serif;font-weight:600;font-size:14px;text-align:center}
+.statrow .lb{text-align:center;color:var(--t2);font-size:11px;margin-bottom:5px}
+.barwrap{display:flex;height:6px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.05)}
+.barwrap i{display:block;height:100%}
+.barwrap i.l{background:linear-gradient(90deg,#00C878,#00A566)}
+.barwrap i.r{background:#3B4C63}
+.evt{display:grid;grid-template-columns:44px 1fr;gap:10px;margin-bottom:12px}
+.evt .mn{font-family:"Barlow",sans-serif;font-size:12px;color:var(--green);font-weight:600;text-align:right;padding-top:2px}
+.evt .bx{position:relative;padding-left:16px;border-left:1px solid var(--line)}
+.evt .bx::before{content:"";position:absolute;left:-4px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--t3)}
+.evt[data-type="goal"] .bx::before{background:var(--green);box-shadow:0 0 8px rgba(0,200,120,.7)}
+.evt[data-type="red"] .bx::before{background:var(--red)}
+.evt[data-type="yellow"] .bx::before{background:var(--amber)}
+.evt .bx b{font-size:12.5px;font-weight:600;display:block}
+.evt .bx small{font-size:11px;color:var(--t3)}
+.lineup{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lu-col .hd{display:flex;align-items:center;gap:7px;margin-bottom:9px;font-size:12px;font-weight:600}
+.lu-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.06);font-size:11.5px}
+.lu-row .no{width:18px;font-family:"Barlow",sans-serif;color:var(--t3);font-size:11px;text-align:right}
+.lu-row .po{font-size:9.5px;color:var(--t3);margin-left:auto}
+.market{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:11px}
+.market h4{margin:0 0 10px;font-size:12px;color:var(--t2);font-weight:600;display:flex;align-items:center;gap:7px}
+.market h4::before{content:"";width:3px;height:11px;border-radius:2px;background:var(--green)}
+.picks{display:grid;gap:7px}
+.picks.c3{grid-template-columns:repeat(3,1fr)}
+.picks.c2{grid-template-columns:repeat(2,1fr)}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:7px 10px;
+  border-radius:10px;background:rgba(255,255,255,.042);border:1px solid var(--line);font-size:12px;transition:.14s}
+.pick em{font-style:normal;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick b{font-family:"Barlow",sans-serif;font-size:14px;color:#5CF5B8;font-weight:600;flex:0 0 auto}
+.pick:hover{border-color:rgba(0,200,120,.4)}
+.pick.on{background:linear-gradient(140deg,rgba(0,200,120,.3),rgba(0,200,120,.16));border-color:var(--green)}
+.pick.on em{color:#fff;font-weight:600}
+.pick.on b{color:#fff}
+
+/* ---------- sheet / modal ---------- */
+.overlay{position:fixed;inset:0;z-index:120;background:rgba(4,7,12,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  display:flex;align-items:flex-end;justify-content:center;animation:fade .18s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes up{from{transform:translateY(18px);opacity:.6}to{transform:translateY(0);opacity:1}}
+.sheet{width:100%;max-width:480px;max-height:90vh;overflow:auto;background:linear-gradient(180deg,#1B2430,#151D27);
+  border:1px solid var(--line);border-radius:20px 20px 0 0;animation:up .22s ease;padding-bottom:env(safe-area-inset-bottom)}
+.sheet-h{display:flex;align-items:center;gap:10px;padding:15px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:inherit;z-index:2}
+.sheet-h b{font-size:15px;font-weight:700}
+.sheet-h .x{margin-left:auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--t3);background:rgba(255,255,255,.05)}
+.sheet-b{padding:16px}
+.sheet-f{padding:12px 16px 16px;border-top:1px solid var(--line);position:sticky;bottom:0;background:#18202B;z-index:2}
+
+/* ---------- bet page ---------- */
+.sumrow{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--t2);padding:6px 0}
+.sumrow b{font-family:"Barlow",sans-serif;font-size:15px;color:#fff;font-weight:600}
+.sumrow.big b{font-size:22px;color:var(--green)}
+.amtgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.amt{height:38px;border-radius:9px;background:rgba(255,255,255,.045);border:1px solid var(--line);font-family:"Barlow",sans-serif;font-size:13px}
+.amt.on{background:var(--green-soft);border-color:rgba(0,200,120,.55);color:#5CF5B8;font-weight:700}
+input.amtin{width:100%;height:40px;border-radius:9px;background:rgba(255,255,255,.045);border:1px solid var(--line);color:#fff;padding:0 12px;font-family:"Barlow",sans-serif;font-size:15px;margin-top:7px;outline:none}
+input.amtin:focus{border-color:rgba(0,200,120,.5)}
+.slipitem{display:flex;gap:10px;padding:11px 0;border-bottom:1px dashed rgba(255,255,255,.07)}
+.slipitem .no{width:3px;border-radius:2px;background:var(--green);flex:0 0 auto}
+.slipitem .tx{min-width:0;flex:1}
+.slipitem .tx b{font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slipitem .tx small{font-size:10.5px;color:var(--t3);display:block;margin-top:2px}
+.slipitem .rt{text-align:right;flex:0 0 auto}
+.slipitem .rt b{font-family:"Barlow",sans-serif;font-size:14px;color:#5CF5B8}
+.slipitem .del{font-size:11px;color:var(--t3);display:block;margin-top:4px}
+.slipitem .del:hover{color:var(--red)}
+
+/* ---------- table ---------- */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;color:var(--t3);font-weight:500;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:9px 8px;border-bottom:1px solid rgba(255,255,255,.05);white-space:nowrap;color:var(--t2)}
+.tbl td b{color:#fff;font-weight:600}
+.tbl tr:last-child td{border-bottom:0}
+.tw{overflow-x:auto;margin:0 -14px;padding:0 14px}
+.tag{font-size:10px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);color:var(--t2);display:inline-block}
+.tag.g{background:var(--green-soft);border-color:rgba(0,200,120,.4);color:#5CF5B8}
+.tag.r{background:rgba(255,77,94,.12);border-color:rgba(255,77,94,.3);color:#FF808C}
+.tag.y{background:rgba(255,176,32,.12);border-color:rgba(255,176,32,.3);color:#FFC65C}
+.tag.b{background:rgba(76,141,255,.12);border-color:rgba(76,141,255,.3);color:#8FB6FF}
+
+/* ---------- me ---------- */
+.profile{position:relative;overflow:hidden;border-radius:20px;padding:18px;border:1px solid rgba(0,200,120,.2);
+  background:radial-gradient(110% 100% at 90% 0%,rgba(0,200,120,.22),transparent 58%),linear-gradient(160deg,#1A2432,#0E1319)}
+.profile .row{display:flex;align-items:center;gap:12px;position:relative}
+.avatar{width:56px;height:56px;border-radius:16px;background:linear-gradient(150deg,#00D383,#00865A);display:grid;place-items:center;
+  font-weight:900;font-size:20px;color:#04170F;flex:0 0 auto;border:2px solid rgba(255,255,255,.14)}
+.profile .info{min-width:0}
+.profile .info b{font-size:16px;display:block;letter-spacing:.02em}
+.profile .info small{font-size:11px;color:var(--t2);display:block;margin-top:2px}
+.lvl{display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 8px;border-radius:20px;font-size:10px;font-weight:700;
+  background:linear-gradient(120deg,#FFD36E,#F0A400);color:#3A2400;margin-left:6px;vertical-align:1px}
+.balbox{display:flex;gap:14px;margin-top:15px;position:relative}
+.balbox .b{flex:1;padding:10px 12px;border-radius:12px;background:rgba(8,14,20,.5);border:1px solid rgba(255,255,255,.1)}
+.balbox .b small{font-size:10px;color:var(--t3);display:block}
+.balbox .b b{font-family:"Barlow",sans-serif;font-size:18px;font-weight:700;display:block;margin-top:1px}
+.quad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qi{display:flex;flex-direction:column;align-items:center;gap:7px;padding:13px 6px;border-radius:13px;
+  background:var(--card);border:1px solid var(--line);font-size:11px;color:var(--t2);transition:.15s}
+.qi:hover{border-color:rgba(0,200,120,.3);color:#fff}
+.qi .ic{width:32px;height:32px;border-radius:10px;background:rgba(0,200,120,.12);display:grid;place-items:center;color:var(--green)}
+.mrow{display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px}
+.mrow:last-child{border-bottom:0}
+.mrow .ic{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.05);display:grid;place-items:center;color:var(--t2);flex:0 0 auto}
+.mrow .tx{min-width:0}
+.mrow .tx b{display:block;font-weight:500}
+.mrow .tx small{display:block;font-size:10.5px;color:var(--t3);margin-top:1px}
+.mrow .rt{margin-left:auto;color:var(--t3);display:flex;align-items:center;gap:6px;font-size:12px}
+.seg{display:inline-flex;padding:2px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.seg button{padding:5px 12px;border-radius:8px;font-size:12px;color:var(--t2)}
+.seg button.on{background:rgba(0,200,120,.18);color:#fff;font-weight:600}
+
+/* ---------- auth ---------- */
+.auth{max-width:420px;margin:0 auto}
+.auth-hd{text-align:center;padding:16px 0 16px}
+.auth-hd b{font-size:19px;font-weight:800;letter-spacing:.04em;display:block}
+.auth-hd small{display:block;font-size:11.5px;color:var(--t3);margin-top:5px;letter-spacing:.08em}
+.field{margin-bottom:11px}
+.field label{font-size:11px;color:var(--t3);display:block;margin-bottom:5px;letter-spacing:.04em}
+.field .bi{display:flex;align-items:center;gap:9px;height:44px;border-radius:11px;background:rgba(255,255,255,.045);
+  border:1px solid var(--line);padding:0 12px}
+.field .bi input{flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font-size:13.5px}
+.field .bi input::placeholder{color:var(--t3)}
+.field .bi svg{color:var(--t3);flex:0 0 auto}
+.field .bi .code{font-size:12px;color:var(--green);font-weight:600;white-space:nowrap}
+.chk{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--t2);margin:4px 0 14px}
+.chk i{width:15px;height:15px;border-radius:4px;border:1px solid var(--line2);display:grid;place-items:center;flex:0 0 auto}
+.chk.on i{background:var(--green);border-color:var(--green);color:#04170F}
+
+/* ---------- admin ---------- */
+.admin{min-height:100vh;display:grid;grid-template-columns:232px 1fr;background:var(--bg-deep);position:relative;z-index:1}
+.a-side{background:#0D131B;border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.a-side .lg{display:flex;align-items:center;gap:9px;padding:0 6px 14px;border-bottom:1px solid var(--line)}
+.a-side .lg .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(150deg,#00E68C,#008A5C);display:grid;place-items:center}
+.a-side .lg b{font-size:14px;letter-spacing:.06em}
+.a-side .lg small{display:block;font-size:9px;color:var(--t3);letter-spacing:.18em}
+.a-nav{display:flex;flex-direction:column;gap:2px;margin-top:12px}
+.a-nav button{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:9px;color:var(--t2);font-size:12.5px;text-align:left;transition:.14s}
+.a-nav button:hover{background:rgba(255,255,255,.05);color:#fff}
+.a-nav button.on{background:linear-gradient(90deg,rgba(0,200,120,.2),transparent);color:#fff;font-weight:600;box-shadow:inset 2px 0 0 var(--green)}
+.a-nav button .dotm{margin-left:auto;font-family:"Barlow",sans-serif;font-size:10.5px;color:var(--t3)}
+.a-main{min-width:0}
+.a-top{height:56px;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid var(--line);
+  background:rgba(16,23,32,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);position:sticky;top:0;z-index:20}
+.a-top .crumb{font-size:12.5px;color:var(--t3)}
+.a-top .crumb b{color:#fff;font-weight:600}
+.a-top .sp{margin-left:auto;display:flex;align-items:center;gap:9px}
+.a-body{padding:16px 18px 46px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px}
+.kpi{background:linear-gradient(165deg,var(--card),#182130);border:1px solid var(--line);border-radius:13px;padding:13px;position:relative;overflow:hidden}
+.kpi small{font-size:11px;color:var(--t3);display:flex;align-items:center;gap:5px}
+.kpi b{display:block;font-family:"Barlow",sans-serif;font-size:25px;font-weight:700;margin-top:5px;line-height:1.1}
+.kpi .dt{font-size:10.5px;color:var(--t3);margin-top:3px}
+.kpi .dt em{font-style:normal;color:#5CF5B8}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.panel-h{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+.panel-h b{font-size:13px;font-weight:600}
+.panel-h .sp{margin-left:auto;font-size:11px;color:var(--t3)}
+.chart{display:flex;align-items:flex-end;gap:8px;height:118px;padding-top:8px}
+.chart .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;height:100%}
+.chart .col i{width:100%;max-width:30px;border-radius:5px 5px 0 0;background:linear-gradient(180deg,rgba(0,200,120,.9),rgba(0,200,120,.25));transition:.2s}
+.chart .col small{font-size:10px;color:var(--t3);font-family:"Barlow",sans-serif}
+.a-navm{display:none;gap:6px;overflow-x:auto;padding:0 0 2px;scrollbar-width:none}
+.a-navm::-webkit-scrollbar{display:none}
+.a-navm button{flex:0 0 auto;padding:5px 10px;border-radius:9px;font-size:11.5px;color:var(--t2);background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.a-navm button.on{background:var(--green-soft);border-color:rgba(0,200,120,.45);color:#fff}
+.notice{margin-top:12px;font-size:11px;color:var(--t3);line-height:1.7}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 84px);transform:translateX(-50%);z-index:200;
+  background:rgba(18,27,37,.97);border:1px solid rgba(0,200,120,.45);color:#fff;padding:10px 16px;border-radius:12px;
+  font-size:12.5px;box-shadow:0 12px 30px rgba(0,0,0,.5);animation:tin .2s ease;max-width:78vw;text-align:center}
+@keyframes tin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+::-webkit-input-placeholder{color:#5F6E85}
+
+/* ---------- responsive ---------- */
+@media (min-width:720px){
+  .list,.igrid{grid-template-columns:repeat(2,1fr)}
+  .lgrid{grid-template-columns:repeat(3,1fr)}
+  .news{grid-template-columns:repeat(2,1fr)}
+  .hero{padding:24px}
+  .hsb-sc{font-size:44px}
+  .hero-odds{max-width:520px}
+  .sheet{border-radius:20px}
+  .overlay{align-items:center;padding:24px}
+  .sec-h h2{font-size:17.5px}
+  .profile{padding:24px}
+  .quad{gap:10px}
+}
+@media (min-width:960px){
+  .hnav{display:flex}
+  .list{grid-template-columns:repeat(2,1fr)}
+  .sec{margin-top:28px}
+  main{padding-top:22px}
+  .slipbar{padding:0;left:auto;right:calc(50% - 580px);width:420px;bottom:calc(var(--nav-h) + 14px)}
+  .slipbar .in{max-width:none;border-radius:16px}
+  .toast{bottom:calc(var(--nav-h) + 30px)}
+  .tabs{top:60px}
+  .hero-odds{grid-template-columns:repeat(3,1fr)}
+}
+@media (min-width:1180px){
+  .lgrid{grid-template-columns:repeat(4,1fr)}
+}
+@media (max-width:959px){
+  .hd{gap:8px}
+  .hact .btn-o{display:none}
+  .hact .btn-p{display:none}
+  .lang{padding:0 9px;font-size:11px}
+}
+@media (max-width:900px){
+  .admin{grid-template-columns:1fr}
+  .a-side{display:none}
+  .a-navm{display:flex}
+  .a-body{padding:14px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+}
+
+/* ---------- hero 双栏（桌面） ---------- */
+.hero-l,.hero-r{display:contents}
+@media (min-width:960px){
+  .hero{display:grid;grid-template-columns:1.08fr .92fr;gap:26px;align-items:center;padding:26px 30px}
+  .hero-l{display:block;min-width:0;position:relative}
+  .hero-r{display:flex;flex-direction:column;gap:13px;min-width:0;align-items:stretch;position:relative}
+  .hero-odds{margin-bottom:0}
+  .hero-foot{flex-direction:column;align-items:stretch;gap:10px}
+  .hero-foot .meta{order:2}
+  .hero-foot .btn{margin-left:0;width:100%;height:44px}
+  .bnav{background:transparent;border-top:0;-webkit-backdrop-filter:none;backdrop-filter:none;bottom:14px;pointer-events:none}
+  .bnav .in{pointer-events:auto;max-width:560px;height:58px;background:rgba(12,17,24,.94);border:1px solid var(--line2);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  main{padding-bottom:calc(var(--nav-h) + 22px)}
+  .dbody{max-width:920px;margin:0 auto}
+  .sboard .sb-main{max-width:640px;margin:14px auto}
+  .sboard .hero-odds{max-width:520px;margin:0 auto}
+  .tabs{justify-content:center}
+}
+
+/* ---------- 投注记录卡片 ---------- */
+.bets{display:grid;gap:10px}
+.bcard{background:linear-gradient(165deg,var(--card),#182130);border:1px solid var(--line);border-radius:14px;padding:12px}
+.bcard .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.bcard .hd b{font-family:"Barlow",sans-serif;font-size:11.5px;color:var(--t2);letter-spacing:.02em}
+.bcard .m{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px;min-width:0}
+.bcard .meta{font-size:10.5px;color:var(--t3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bcard .ft{display:flex;gap:14px;margin-top:10px;padding-top:9px;border-top:1px dashed rgba(255,255,255,.07)}
+.bcard .ft>div{min-width:0}
+.bcard .ft small{display:block;font-size:9.5px;color:var(--t3);letter-spacing:.04em}
+.bcard .ft b{font-family:"Barlow",sans-serif;font-size:13.5px;display:block;margin-top:1px;font-weight:600}
+@media (min-width:720px){ .bets{grid-template-columns:repeat(2,1fr)} }
+
+/* 球队队徽（真实 logo，加载失败时自动回退为缩写徽章） */
+.crest-w{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;position:relative;vertical-align:middle}
+.crest-w img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.crest-w:not(.has-logo){border-radius:50%;overflow:hidden;background:linear-gradient(135deg,var(--c1),var(--c2));border:2px solid rgba(255,255,255,.22)}
+.crest-w .crest-ab{display:none;font-family:Barlow,sans-serif;font-weight:700;color:#fff;letter-spacing:.5px;line-height:1}
+.crest-w:not(.has-logo) .crest-ab{display:block}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script>
+/* =========================================================
+   休闲体育 · 足球赛事平台（单文件演示版）
+   数据为演示用示例数据；投注为虚拟积分模拟玩法
+   ========================================================= */
+
+/* ---------------- 1. 状态与工具 ---------------- */
+var state = {
+  lang: 'cn',
+  league: 'all',
+  route: { name: 'home', id: null },
+  tab: 'match',
+  filter: 'all',
+  slip: [],
+  stake: 100,
+  balance: 128600,
+  bets: [],
+  user: { loggedIn: false, name: '体育玩家', acct: 'ID 88204517', level: 'VIP 3' },
+  tick: 0,
+  admin: 'overview',
+  authTab: 'login',
+  authMode: 'phone'
+};
+var LSKEY = 'xsports_state_v1';
+
+function saveState(){
+  try{
+    localStorage.setItem(LSKEY, JSON.stringify({
+      lang: state.lang, balance: state.balance, bets: state.bets,
+      user: state.user, slip: state.slip, stake: state.stake
+    }));
+  }catch(e){}
+}
+function loadState(){
+  try{
+    var raw = localStorage.getItem(LSKEY);
+    if(!raw) return;
+    var o = JSON.parse(raw);
+    if(o.lang) state.lang = o.lang;
+    if(typeof o.balance === 'number') state.balance = o.balance;
+    if(Array.isArray(o.bets)) state.bets = o.bets;
+    if(o.user) state.user = o.user;
+    if(Array.isArray(o.slip)) state.slip = o.slip;
+    if(typeof o.stake === 'number') state.stake = o.stake;
+  }catch(e){}
+}
+
+function L(cn, en){ return state.lang === 'en' ? en : cn; }
+function n2(v){ return typeof v === 'number' ? v.toFixed(2) : v; }
+function money(v){ return Math.round(v).toLocaleString('en-US'); }
+
+/* ---------------- 后台管理员（演示级前端校验） ---------------- */
+var ADMIN_ACCOUNT = { user: 'admin', pass: 'admin888' };
+var ADMIN_SESSION_KEY = 'xsports_admin_v1';
+function adminAuthed(){
+  try{ return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1'; }catch(e){ return false; }
+}
+
+/* ---------------- 2. 数据 ---------------- */
+var TEAMS = {};
+
+/* 球队徽标映射：TEAMS 键 -> 真实队徽图片（自动识别，缺失时回退为缩写徽章） */
+var TEAM_LOGO = {};
+
+var LEAGUES = [
+  {k:'all',cn:'全部',en:'All',ab:'ALL',c:'#00C878'},
+  {k:'EPL',cn:'英超',en:'Premier League',ab:'PL',c:'#3D195B'},
+  {k:'LALIGA',cn:'西甲',en:'La Liga',ab:'LL',c:'#E01B32'},
+  {k:'SERIEA',cn:'意甲',en:'Serie A',ab:'SA',c:'#0B5FA5'},
+  {k:'BUNDES',cn:'德甲',en:'Bundesliga',ab:'BL',c:'#D20515'},
+  {k:'LIGUE1',cn:'法甲',en:'Ligue 1',ab:'L1',c:'#0A2C4E'},
+  {k:'UCL',cn:'欧冠',en:'UCL',ab:'UCL',c:'#1B3F8B'},
+  {k:'WC',cn:'世界杯',en:'World Cup',ab:'WC',c:'#B08A2E'},
+  {k:'ASIA',cn:'亚洲赛事',en:'Asia',ab:'AFC',c:'#0E7A5F'}
+];
+
+function lgName(k){
+  for(var i=0;i<LEAGUES.length;i++){ if(LEAGUES[i].k === k) return state.lang === 'en' ? LEAGUES[i].en : LEAGUES[i].cn; }
+  return k;
+}
+function lgMeta(k){ for(var i=0;i<LEAGUES.length;i++){ if(LEAGUES[i].k === k) return LEAGUES[i]; } return LEAGUES[0]; }
+function tname(id){ return TEAMS[id][state.lang === 'en' ? 'en' : 'cn']; }
+
+var DAY_TODAY = 'today';
+var MATCHES = [];
+
+var NEWS = [];
+
+var STANDINGS = {};
+
+var SCORERS = [];
+
+/* 数据来源：服务端 API（独立数据库） */
+var DATA_OK = false;
+function applyBootstrap(d){
+  if(d.teams) TEAMS = d.teams;
+  if(d.logos) TEAM_LOGO = d.logos;
+  if(d.matches) MATCHES = d.matches;
+  if(d.news) NEWS = d.news;
+  if(d.standings) STANDINGS = d.standings;
+  if(d.scorers) SCORERS = d.scorers;
+  DATA_OK = true;
+}
+function bootData(){
+  var done = false;
+  function start(){ if(done) return; done = true; bootRoute(); }
+  fetch('/api/bootstrap').then(function(r){ return r.json(); })
+    .then(function(d){ applyBootstrap(d); start(); })
+    .catch(function(){ start(); });
+  setTimeout(function(){ if(!done) start(); }, 2500);
+}
+
+/* ---------------- 3. 生成工具 ---------------- */
+function crest(id, size, noWrap){
+  var tm = TEAMS[id] || TEAMS.MCI;
+  var s = size || 40;
+  var fs = Math.max(9, Math.round(s * 0.34));
+  var logo = TEAM_LOGO[id];
+  var cls = 'crest-w' + (logo ? ' has-logo' : '');
+  var img = logo ? '<img src="' + logo + '" alt="' + tm.ab + '" draggable="false" onerror="this.parentNode.classList.remove(\'has-logo\');this.remove()">' : '';
+  return '<span class="' + cls + '" style="--c1:' + tm.c1 + ';--c2:' + tm.c2 + ';width:' + s + 'px;height:' + s + 'px">' +
+    img + '<b class="crest-ab" style="font-size:' + fs + 'px">' + tm.ab + '</b></span>';
+}
+
+function hash(str){ var h = 2166136261; for(var i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return Math.abs(h); }
+function pseudo(seed, i){ return (hash(seed + '|' + i) % 1000) / 1000; }
+function pickOdds(seed, i, base){ return +(base * (0.88 + pseudo(seed, i) * 0.34)).toFixed(2); }
+
+function matchById(id){ for(var i=0;i<MATCHES.length;i++){ if(MATCHES[i].id === id) return MATCHES[i]; } return null; }
+function liveMin(m){ return Math.min(90, (m.min || 0)); }
+
+function stateLabel(m){
+  if(m.st === 'live') return L('进行中','LIVE') + " <span data-min-for=\"" + m.id + "\">" + liveMin(m) + "'</span>";
+  if(m.st === 'up') return L('未开始','Upcoming');
+  return L('已结束','Full time');
+}
+function stateClass(m){ return m.st === 'live' ? 'live' : (m.st === 'up' ? 'up' : 'ft'); }
+function dayLabel(d){
+  if(d === 'today') return L('今天','Today');
+  if(d === 'tmr') return L('明天','Tomorrow');
+  return L('周三','Wed');
+}
+
+function fmtTime(m){
+  if(m.st === 'up') return dayLabel(m.day) + ' ' + m.time;
+  return m.time;
+}
+
+/* 详情扩展数据（示例生成） */
+var NAME_POOL = ['埃德森','沃克','迪亚斯','斯通斯','阿克','罗德里','德布劳内','B席','福登','格拉利什','哈兰德',
+  '拉亚','廷伯','萨利巴','加布里埃尔','富安健洋','赖斯','厄德高','哈弗茨','萨卡','马丁内利','热苏斯',
+  '阿利松','范戴克','科纳特','罗伯逊','阿诺德','麦卡利斯特','索博斯洛伊','琼斯','萨拉赫','迪亚斯','努涅斯',
+  '桑切斯','库库雷利亚','巴迪亚西勒','科尔维尔','奇尔韦尔','凯塞多','恩佐','帕尔默','斯特林','穆德里克','杰克逊'];
+
+function playersFor(teamId, seed){
+  var names = [];
+  var start = hash(teamId + seed) % (NAME_POOL.length - 18);
+  for(var i=0;i<11;i++){ names.push({no: (i===0?1:(i+1)), name: NAME_POOL[(start+i) % NAME_POOL.length], pos: ['GK','RB','CB','CB','LB','DM','CM','AM','RW','ST','LW'][i]}); }
+  var subs = [];
+  for(var j=0;j<5;j++){ subs.push({no: 12+j, name: NAME_POOL[(start+11+j)%NAME_POOL.length], pos:['DF','MF','MF','FW','FW'][j]}); }
+  return {xi:names, sub:subs, formation: ['4-3-3','4-2-3-1','3-4-3'][hash(teamId)%3]};
+}
+
+function eventsFor(m){
+  var seed = m.id, evts = [];
+  var minMax = m.st === 'live' ? liveMin(m) : 90;
+  evts.push({m:0, type:'start', cn:'比赛开始', en:'Kick-off', team:null});
+  if(minMax > 45) evts.push({m:45, type:'half', cn:'半场结束', en:'Half-time', team:null, score:'1 - 0'});
+  var goalTimes = m.sc ? [12, 38, 56, 71, 84] : [12];
+  var total = m.sc ? (m.sc[0] + m.sc[1]) : 0;
+  for(var i=0;i<total;i++){
+    var t = goalTimes[i] || (20 + i * 15);
+    if(t > minMax) continue;
+    var side = i % 2 === 0 ? 'h' : 'a';
+    evts.push({m:t, type:'goal', cn:'进球', en:'Goal', team: side === 'h' ? m.h : m.a,
+      scorer: NAME_POOL[(hash(m.id)+i*3)%NAME_POOL.length], score:'—'});
+  }
+  var yc = Math.floor(pseudo(seed,1)*3)+1;
+  for(var y=0;y<yc;y++){
+    var ty = 18 + y * 21;
+    if(ty > minMax) continue;
+    evts.push({m:ty, type:'yellow', cn:'黄牌', en:'Yellow card', team: (y%2===0? m.h : m.a), scorer: NAME_POOL[(hash(m.id)+y*7)%NAME_POOL.length]});
+  }
+  if(pseudo(seed,2) > 0.72 && minMax > 60){
+    evts.push({m:63, type:'red', cn:'红牌', en:'Red card', team: m.a, scorer: NAME_POOL[(hash(m.id)+11)%NAME_POOL.length]});
+  }
+  if(minMax > 58){
+    evts.push({m:58, type:'sub', cn:'换人', en:'Substitution', team: m.h, scorer: L('战术调整','Tactical change')});
+  }
+  if(m.st === 'ft') evts.push({m:90, type:'end', cn:'全场结束', en:'Full time', team:null});
+  evts.sort(function(a,b){ return a.m - b.m; });
+  return evts;
+}
+
+function statsFor(m){
+  var seed = m.id, hg = m.sc ? m.sc[0] : 0, ag = m.sc ? m.sc[1] : 0;
+  var poss = Math.round(44 + pseudo(seed,3) * 14);
+  var rows = [
+    {cn:'控球率',en:'Possession',h:poss,a:100-poss,unit:'%'},
+    {cn:'射门次数',en:'Shots',h: Math.round(8+pseudo(seed,4)*9+hg*2), a: Math.round(7+pseudo(seed,5)*8+ag*2)},
+    {cn:'射正次数',en:'Shots on target',h: Math.round(3+pseudo(seed,6)*5+hg), a: Math.round(2+pseudo(seed,7)*4+ag)},
+    {cn:'角球',en:'Corners',h: Math.round(2+pseudo(seed,8)*7), a: Math.round(1+pseudo(seed,9)*6)},
+    {cn:'犯规',en:'Fouls',h: Math.round(6+pseudo(seed,10)*8), a: Math.round(8+pseudo(seed,11)*8)},
+    {cn:'越位',en:'Offsides',h: Math.round(pseudo(seed,12)*5), a: Math.round(pseudo(seed,13)*5)},
+    {cn:'黄牌',en:'Yellow cards',h: Math.round(pseudo(seed,14)*3), a: Math.round(pseudo(seed,15)*3)},
+    {cn:'红牌',en:'Red cards',h: 0, a: (pseudo(seed,2)>0.72?1:0)}
+  ];
+  return rows;
+}
+
+function h2hFor(m){
+  var seed = m.id, out = [];
+  var scores = [[2,1],[1,1],[0,2],[3,1],[1,2],[2,2],[1,0]];
+  for(var i=0;i<6;i++){
+    var s = scores[(hash(seed)+i)%scores.length];
+    var d = 2026 - Math.floor(i/2);
+    var md = ['03-14','09-21','02-08','11-03','04-27','10-05'][i];
+    out.push({
+      date: d + '-' + md,
+      comp: i % 2 === 0 ? lgName(m.lg) : L('杯赛','Cup'),
+      home: (i % 2 === 0) ? m.h : m.a,
+      away: (i % 2 === 0) ? m.a : m.h,
+      sc: (i % 2 === 0) ? s : [s[1], s[0]]
+    });
+  }
+  return out;
+}
+
+function formFor(teamId){
+  var seed = teamId, out = [];
+  var base = ['W','W','D','L','W','D','W','W','L','D','W','W'];
+  for(var i=0;i<5;i++){ out.push(base[(hash(seed) + i * 2) % base.length]); }
+  return out;
+}
+
+/* ---------------- 4. 玩法（赔率） ---------------- */
+function marketsFor(m){
+  var o = m.o;
+  var base = {
+    '1x2': { cn:'胜平负', en:'1X2', layout:'c3', picks:[
+      {k:'h', cn:'主胜', en:'Home', od:o.h},
+      {k:'d', cn:'平局', en:'Draw', od:o.d},
+      {k:'a', cn:'客胜', en:'Away', od:o.a}
+    ]},
+    'ah': { cn:'亚洲让球', en:'Asian Handicap', layout:'c2', line:o.ahl, picks:[
+      {k:'h', cn:tname(m.h)+' '+o.ahl, en:tname(m.h)+' '+o.ahl, od:o.ah[0]},
+      {k:'a', cn:tname(m.a)+' +'+o.ahl.replace('-',''), en:tname(m.a)+' +'+o.ahl.replace('-',''), od:o.ah[1]}
+    ]},
+    'ou': { cn:'全场大小球', en:'Over / Under', layout:'c2', line:o.oul, picks:[
+      {k:'over', cn:'大球 '+o.oul, en:'Over '+o.oul, od:o.ou[0]},
+      {k:'under', cn:'小球 '+o.oul, en:'Under '+o.oul, od:o.ou[1]}
+    ]},
+    'htft': { cn:'半全场', en:'HT / FT', layout:'c3', picks:[
+      {k:'hh', cn:'胜胜', en:'H / H', od:pickOdds(m.id,1,4.2)},
+      {k:'hd', cn:'胜平', en:'H / D', od:pickOdds(m.id,2,13.0)},
+      {k:'ha', cn:'胜负', en:'H / A', od:pickOdds(m.id,3,22.0)},
+      {k:'dh', cn:'平胜', en:'D / H', od:pickOdds(m.id,4,7.4)},
+      {k:'dd', cn:'平平', en:'D / D', od:pickOdds(m.id,5,6.2)},
+      {k:'da', cn:'平负', en:'D / A', od:pickOdds(m.id,6,9.6)},
+      {k:'ah', cn:'负胜', en:'A / H', od:pickOdds(m.id,7,28.0)},
+      {k:'ad', cn:'负平', en:'A / D', od:pickOdds(m.id,8,14.5)},
+      {k:'aa', cn:'负负', en:'A / A', od:pickOdds(m.id,9,5.1)}
+    ]},
+    'goals': { cn:'总进球数', en:'Total Goals', layout:'c3', picks:[
+      {k:'g0', cn:'0 球', en:'0', od:pickOdds(m.id,10,9.5)},
+      {k:'g1', cn:'1 球', en:'1', od:pickOdds(m.id,11,5.0)},
+      {k:'g2', cn:'2 球', en:'2', od:pickOdds(m.id,12,4.0)},
+      {k:'g3', cn:'3 球', en:'3', od:pickOdds(m.id,13,4.6)},
+      {k:'g4', cn:'4 球', en:'4', od:pickOdds(m.id,14,6.4)},
+      {k:'g5', cn:'5 球', en:'5', od:pickOdds(m.id,15,9.2)},
+      {k:'g6', cn:'6 球', en:'6', od:pickOdds(m.id,16,15.0)},
+      {k:'g7', cn:'7+ 球', en:'7+', od:pickOdds(m.id,17,21.0)},
+      {k:'gx', cn:'其它', en:'Other', od:pickOdds(m.id,18,12.0)}
+    ]},
+    'score': { cn:'比分', en:'Correct Score', layout:'c3', picks:[
+      {k:'s00', cn:'0 : 0', en:'0 : 0', od:pickOdds(m.id,20,10.5)},
+      {k:'s10', cn:'1 : 0', en:'1 : 0', od:pickOdds(m.id,21,8.0)},
+      {k:'s20', cn:'2 : 0', en:'2 : 0', od:pickOdds(m.id,22,11.0)},
+      {k:'s21', cn:'2 : 1', en:'2 : 1', od:pickOdds(m.id,23,9.4)},
+      {k:'s31', cn:'3 : 1', en:'3 : 1', od:pickOdds(m.id,24,15.0)},
+      {k:'s11', cn:'1 : 1', en:'1 : 1', od:pickOdds(m.id,25,6.6)},
+      {k:'s22', cn:'2 : 2', en:'2 : 2', od:pickOdds(m.id,26,14.0)},
+      {k:'s01', cn:'0 : 1', en:'0 : 1', od:pickOdds(m.id,27,10.0)},
+      {k:'s02', cn:'0 : 2', en:'0 : 2', od:pickOdds(m.id,28,14.5)}
+    ]}
+  };
+  return base;
+}
+
+/* ---------------- 5. 页面骨架 ---------------- */
+function logoMark(size){
+  var s = size || 34;
+  return '<span class="mark" style="width:'+s+'px;height:'+s+'px;border-radius:'+Math.round(s*0.3)+'px">'+
+    '<svg width="'+(s*0.58)+'" height="'+(s*0.58)+'" viewBox="0 0 24 24" fill="none">'+
+    '<circle cx="12" cy="12" r="9.4" stroke="rgba(4,23,15,.75)" stroke-width="1.6"/>'+
+    '<path d="M12 6.6l3.4 2.5-1.3 4h-4.2l-1.3-4z" fill="rgba(4,23,15,.9)"/>'+
+    '<path d="M12 2.6v3.8M3.5 8.4l4.2 1M20.5 8.4l-4.2 1M6.4 20.2l2.2-4.1M17.6 20.2l-2.2-4.1" '+
+    'stroke="rgba(4,23,15,.8)" stroke-width="1.5"/></svg></span>';
+}
+
+function navItems(){
+  return [
+    {k:'home', cn:'首页', en:'Home', route:'home', ic:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/>'},
+    {k:'matches', cn:'比赛', en:'Matches', route:'matches', ic:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l3.6 2.6-1.4 4.3h-4.4L8.4 10.1z"/>'},
+    {k:'stats', cn:'数据', en:'Stats', route:'stats', ic:'<path d="M4 20V9M10 20V4M16 20V12M22 20V7"/>'},
+    {k:'bet', cn:'投注', en:'Bets', route:'bet', ic:'<rect x="3.5" y="6" width="17" height="12" rx="2.4"/><path d="M3.5 10.5h17M7 15.5h3"/>'},
+    {k:'me', cn:'我的', en:'Me', route:'me', ic:'<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.8-3.6 3.6-5.4 7.2-5.4s6.4 1.8 7.2 5.4"/>'}
+  ];
+}
+
+function renderHeader(){
+  var r = state.route.name;
+  var onHome = r === 'home';
+  return '<header class="header"><div class="wrap"><div class="hd">'+
+    '<a class="logo" href="#home" data-act="go" data-to="home">'+logoMark(34)+
+      '<span><b>'+L('休闲体育','LEISURE SPORTS')+'</b><span class="tl">'+L('足球赛事平台','FOOTBALL DATA')+'</span></span></a>'+
+    '<nav class="hnav">'+
+      '<a href="#home" data-act="go" data-to="home" class="'+(r==='home'?'on':'')+'">'+L('首页','Home')+'</a>'+
+      '<a href="#matches" data-act="go" data-to="matches" class="'+(r==='matches'?'on':'')+'">'+L('足球赛事','Matches')+'</a>'+
+      '<a href="#live" data-act="go" data-to="live" class="'+(r==='live'?'on':'')+'">'+L('实时比分','Live')+'</a>'+
+      '<a href="#stats" data-act="go" data-to="stats" class="'+(r==='stats'?'on':'')+'">'+L('数据分析','Analysis')+'</a>'+
+    '</nav>'+
+    '<div class="hact">'+
+      '<button class="icon-btn" data-act="notice" aria-label="notice">'+
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7" stroke-linecap="round">'+
+        '<path d="M18 15.5V11a6 6 0 0 0-12 0v4.5L4.5 18h15L18 15.5z"/><path d="M9.5 20.5a2.6 2.6 0 0 0 5 0"/></svg>'+
+        '<span class="bdg">3</span></button>'+
+      '<button class="lang" data-act="lang">'+(state.lang === 'cn' ? 'EN' : '中文')+'</button>'+
+      '<button class="btn btn-o" data-act="go" data-to="login">'+L('登录','Sign in')+'</button>'+
+      '<button class="btn btn-p" data-act="go" data-to="register">'+L('注册','Sign up')+'</button>'+
+      '<button class="icon-btn" data-act="go" data-to="me" aria-label="me">'+
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7" stroke-linecap="round">'+
+        '<circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.4 3.5-5 7-5s6.2 1.6 7 5"/></svg></button>'+
+    '</div></div></div></header>';
+}
+
+function renderBottomNav(){
+  var r = state.route.name;
+  var items = navItems();
+  var html = '<nav class="bnav"><div class="in">';
+  items.forEach(function(it){
+    var on = (r === it.k) || (it.k === 'matches' && (r === 'detail'));
+    html += '<a href="#'+it.route+'" data-act="go" data-to="'+it.route+'" class="'+(on?'on':'')+'">'+
+      '<span class="ctrl"></span>'+
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="'+(on?'#00C878':'#5F6E85')+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+
+      it.ic+'</svg>'+
+      '<span>'+L(it.cn, it.en)+'</span>'+
+      (it.k === 'bet' && state.slip.length ? '<span style="position:absolute;top:6px;right:calc(50% - 18px);min-width:15px;height:15px;border-radius:8px;background:#FF4D5E;color:#fff;font-size:9.5px;display:grid;place-items:center;padding:0 3px">'+state.slip.length+'</span>' : '')+
+      '</a>';
+  });
+  html += '</div></nav>';
+  return html;
+}
+
+function slipTypeLabel(n){
+  if(n <= 1) return L('单关','Single');
+  return n + L('串1','-fold');
+}
+function ticketType(){
+  var n = state.slip.length;
+  if(n === 0) return '—';
+  return slipTypeLabel(n);
+}
+function ticketTypeOf(b){ var n = b.items.length; return n <= 1 ? L('单关','Single') : n + L('串1','-fold'); }
+function potentialReturn(){
+  if(!state.slip.length) return 0;
+  var mult = 1;
+  state.slip.forEach(function(s){ mult *= s.od; });
+  return state.stake * mult;
+}
+
+function renderSlipBar(){
+  if(!state.slip.length) return '';
+  return '<div class="slipbar"><div class="in">'+
+    '<div class="tx"><b>'+L('已选','Selected')+' '+state.slip.length+' '+L('场','match(es)')+' · '+ticketType()+'</b>'+
+    '<small>'+L('预计返还','Est. return')+' <em>'+money(potentialReturn())+'</em> '+L('积分','pts')+'</small></div>'+
+    '<button class="btn btn-p" style="margin-left:auto" data-act="go" data-to="bet">'+L('去投注','Bet now')+'</button>'+
+    '</div></div>';
+}
+
+/* ---------------- 6. 组件：比赛卡片 ---------------- */
+function matchCard(m, opts){
+  opts = opts || {};
+  var sc = m.sc ? m.sc : null;
+  var scHtml = '';
+  if(m.st === 'up'){
+    scHtml = '<div class="sc"><span class="vs">'+L('VS','VS')+'</span></div>';
+  }else{
+    scHtml = '<div class="sc '+(m.st==='live'?'live':'')+'"><b>'+sc[0]+'</b><span class="c">:</span><b>'+sc[1]+'</b></div>';
+  }
+  return '<div class="mcard" data-act="detail" data-id="'+m.id+'">'+
+    '<div class="mc-top">'+
+      '<span class="mc-lg"><i></i>'+lgName(m.lg)+'</span>'+
+      '<span>'+fmtTime(m)+'</span>'+
+      '<span class="st"><span class="state '+stateClass(m)+'">'+(m.st==='live'?'<i style="display:inline-block;width:5px;height:5px;border-radius:50%;background:#FF4D5E;vertical-align:1px;margin-right:4px"></i>':'')+stateLabel(m)+'</span></span>'+
+    '</div>'+
+    '<div class="mc-body">'+
+      '<div class="team">'+crest(m.h,36)+'<span class="nm">'+tname(m.h)+'</span></div>'+
+      scHtml+
+      '<div class="team away"><span class="nm">'+tname(m.a)+'</span>'+crest(m.a,36)+'</div>'+
+    '</div>'+
+    '<div class="mc-odds">'+
+      oddsBtn(m,'h',L('主胜','Home'),m.o.h)+
+      oddsBtn(m,'d',L('平局','Draw'),m.o.d)+
+      oddsBtn(m,'a',L('客胜','Away'),m.o.a)+
+    '</div>'+
+    '<div class="mc-foot">'+
+      '<span class="ln">'+L('让球','AH')+' <b>'+m.o.ahl+'</b></span>'+
+      '<span class="ln">'+L('大小','O/U')+' <b>'+m.o.oul+'</b></span>'+
+      (opts.hideGo ? '' : '<span class="go" data-act="detail" data-id="'+m.id+'">'+L('查看详情','Details')+' ›</span>')+
+    '</div>'+
+  '</div>';
+}
+
+function oddsBtn(m, k, label, od){
+  var on = state.slip.some(function(s){ return s.mid === m.id && s.mk === '1x2' && s.pk === k; });
+  return '<button class="od '+(on?'on':'')+'" data-act="pick" data-id="'+m.id+'" data-mk="1x2" data-pk="'+k+'">'+
+    '<em>'+label+'</em><b>'+n2(od)+'</b></button>';
+}
+
+/* ---------------- 7. 视图：首页 ---------------- */
+function renderHome(){
+  var live = MATCHES.filter(function(m){ return m.st === 'live'; });
+  var up = MATCHES.filter(function(m){ return m.st === 'up'; });
+  var focus = live[0] || MATCHES[0];
+  var filtered = state.league === 'all' ? MATCHES : MATCHES.filter(function(m){ return m.lg === state.league; });
+
+  var html = '<main><div class="wrap">';
+
+  /* hero 焦点 */
+  html += '<section class="hero"><div class="stripes"></div><div class="ringc"></div>'+
+    '<div class="hero-l"><div class="hero-top"><span class="pill pill-green">◆ '+L('今日焦点','MATCH OF THE DAY')+'</span>'+
+    '<span>'+lgName(focus.lg)+'</span><span>·</span><span>'+fmtTime(focus)+'</span>'+
+    (focus.st === 'live' ? '<span class="pill-live"><i></i>'+L('进行中','LIVE')+" <span data-min-for=\""+focus.id+"\">"+liveMin(focus)+"'</span></span>" : '<span class="pill">'+L('未开始','Upcoming')+'</span>')+
+    '</div>'+
+    '<div class="hsb">'+
+      '<div class="hsb-team">'+crest(focus.h,56)+'<span class="nm">'+tname(focus.h)+'</span><span class="rl">'+L('主队','Home')+'</span></div>'+
+      '<div class="hsb-mid"><div class="hsb-sc"><span class="num">'+(focus.sc?focus.sc[0]:'-')+'</span><span class="c">:</span><span class="num">'+(focus.sc?focus.sc[1]:'-')+'</span></div>'+
+        '<span class="hsb-note">'+(focus.st==='live'? L('比分实时更新中','Live score updating') : L('等待开赛','Waiting for kick-off'))+'</span></div>'+
+      '<div class="hsb-team">'+crest(focus.a,56)+'<span class="nm">'+tname(focus.a)+'</span><span class="rl">'+L('客队','Away')+'</span></div>'+
+    '</div></div>'+
+    '<div class="hero-r"><div class="hero-odds">'+
+      heroOdds(focus,'h',L('主胜','Home'))+heroOdds(focus,'d',L('平局','Draw'))+heroOdds(focus,'a',L('客胜','Away'))+
+    '</div>'+
+    '<div class="hero-foot"><div class="meta"><span>📍 '+focus.venue+'</span><span>'+L('主裁','Ref')+' '+focus.ref+'</span></div>'+
+      '<button class="btn btn-p" data-act="detail" data-id="'+focus.id+'">'+L('进入赛事中心','Match centre')+' ›</button></div></div>'+
+    '</section>';
+
+  /* 赛事分类 */
+  html += '<div class="sec"><div class="chips">';
+  LEAGUES.forEach(function(l){
+    html += '<button class="chip '+(state.league===l.k?'on':'')+'" data-act="league" data-k="'+l.k+'">'+
+      (l.k==='all' ? '◎ ' : '')+L(l.cn,l.en)+'</button>';
+  });
+  html += '</div></div>';
+
+  /* 进行中 */
+  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('正在进行的比赛','Live now')+'</h2>'+
+    '<span class="cnt">'+live.length+'</span>'+
+    '<a class="more" data-act="go" data-to="live">'+L('全部','See all')+' ›</a></div>'+
+    '<div class="list">'+ live.slice(0,6).map(function(m){ return matchCard(m); }).join('') +'</div></section>';
+
+  /* 即将开始 */
+  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('即将开始的比赛','Upcoming')+'</h2>'+
+    '<span class="cnt">'+up.length+'</span>'+
+    '<a class="more" data-act="go" data-to="matches">'+L('全部','See all')+' ›</a></div>'+
+    '<div class="list">'+ up.slice(0,4).map(function(m){ return matchCard(m); }).join('') +'</div></section>';
+
+  /* 热门联赛 */
+  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('热门足球联赛','Top leagues')+'</h2>'+
+    '<a class="more" data-act="go" data-to="matches">'+L('全部','See all')+' ›</a></div><div class="lgrid">';
+  LEAGUES.slice(1).forEach(function(l){
+    var cnt = MATCHES.filter(function(m){ return m.lg === l.k; }).length;
+    html += '<div class="lcard" data-act="league" data-k="'+l.k+'" data-nav="1">'+
+      '<span class="ic" style="background:linear-gradient(140deg,'+l.c+',rgba(0,0,0,.55))">'+l.ab+'</span>'+
+      '<div class="tx"><b>'+L(l.cn,l.en)+'</b><small>'+cnt+' '+L('场赛事','matches')+'</small></div></div>';
+  });
+  html += '</div></section>';
+
+  /* 数据分析 */
+  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('赛事数据分析','Match analytics')+'</h2>'+
+    '<a class="more" data-act="go" data-to="stats">'+L('数据中心','Data centre')+' ›</a></div><div class="igrid">'+
+    icard(L('场均进球','Goals per match'),'2.86',L('五大联赛近 10 轮','Top 5 leagues, last 10 rounds'))+
+    icard(L('大球占比','Over 2.5 share'),'58%',L('2.5 球以上场次','Matches above 2.5'))+
+    icard(L('主胜占比','Home win rate'),'46%',L('本赛季样本','Season sample'))+
+    icard(L('场均角球','Corners per match'),'10.4',L('联赛平均值','League average'))+
+    '</div></section>';
+
+  /* 资讯 */
+  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('最新足球资讯','Latest news')+'</h2>'+
+    '<a class="more" data-act="notice">'+L('更多','More')+' ›</a></div><div class="news">';
+  NEWS.slice(0,4).forEach(function(nw){
+    html += '<article class="nitem" data-act="notice"><div class="thumb"><span>'+nw.tag.toUpperCase()+'</span></div>'+
+      '<div class="info"><b>'+L(nw.cn,nw.en)+'</b><small>'+nw.tag+' · '+nw.time+' · '+L('阅读','views')+' '+nw.views+'</small></div></article>';
+  });
+  html += '</div></section>';
+
+  /* 关注球队 */
+  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('我的关注','Following')+'</h2>'+
+    '<span class="cnt">4</span></div><div class="chips">';
+  ['MCI','ARS','RMA','INT','PSG'].forEach(function(t){
+    html += '<button class="chip" data-act="follow" data-t="'+t+'">'+crest(t,20)+' '+tname(t)+'</button>';
+  });
+  html += '</div></section>';
+
+  /* 页脚说明 */
+  html += '<footer style="margin-top:26px;padding:14px 0 6px;border-top:1px solid var(--line);font-size:11px;color:var(--t3);line-height:1.8">'+
+    L('本平台赛事资讯、比分与数据分析为演示用示例数据；投注为虚拟积分模拟玩法，不涉及真实货币交易与任何支付通道。',
+      'All fixtures, scores and analytics are demo sample data. Betting is a virtual-point simulation with no real money or payment channel involved.')+
+    L('球队徽标版权归各俱乐部所有，此处仅用于产品演示。数据存储于独立数据库，投注记录实时写入服务端。','Club crests are trademarks of their respective clubs, used for demonstration only.')+
+    '<br><a href="/admin" target="_blank" style="color:#00C878">'+L('进入管理后台 →','Open admin console →')+'</a></footer>';
+
+  html += '</div></main>';
+  return html;
+}
+
+function heroOdds(m, k, label){
+  var on = state.slip.some(function(s){ return s.mid === m.id && s.mk === '1x2' && s.pk === k; });
+  var od = m.o[k];
+  return '<button class="ho '+(on?'on':'')+'" data-act="pick" data-id="'+m.id+'" data-mk="1x2" data-pk="'+k+'">'+
+    '<em style="font-style:normal">'+label+'</em><b>'+n2(od)+'</b></button>';
+}
+function icard(title, v, sub){
+  return '<div class="icard"><div class="t">'+title+'</div><div class="v">'+v+'</div><div class="t" style="margin-top:2px">'+sub+'</div></div>';
+}
+
+/* ---------------- 8. 视图：比赛列表 ---------------- */
+function renderMatches(){
+  var base = state.league === 'all' ? MATCHES : MATCHES.filter(function(m){ return m.lg === state.league; });
+  var list = base.filter(function(m){
+    if(state.filter === 'all') return true;
+    if(state.filter === 'live') return m.st === 'live';
+    if(state.filter === 'up') return m.st === 'up';
+    return m.st === 'ft';
+  });
+  var html = '<main><div class="wrap">'+
+    '<div style="display:flex;align-items:center;gap:10px;margin:4px 0 12px">'+
+      '<h1 style="margin:0;font-size:19px;font-weight:800">'+L('足球赛事','Football matches')+'</h1>'+
+      '<span class="tag g">'+list.length+' '+L('场','matches')+'</span>'+
+    '</div>'+
+    '<div class="subtabs" style="margin-bottom:12px">'+
+      ['all','live','up','ft'].map(function(f){
+        var label = f==='all'?L('全部','All'):(f==='live'?L('进行中','Live'):(f==='up'?L('未开始','Upcoming'):L('已结束','Finished')));
+        return '<button class="'+(state.filter===f?'on':'')+'" data-act="filter" data-f="'+f+'">'+label+'</button>';
+      }).join('')+
+    '</div>'+
+    '<div class="chips" style="margin-bottom:14px">';
+  LEAGUES.forEach(function(l){
+    html += '<button class="chip '+(state.league===l.k?'on':'')+'" data-act="league" data-k="'+l.k+'">'+(l.k==='all'?'◎ ':'')+L(l.cn,l.en)+'</button>';
+  });
+  html += '</div>';
+  if(list.length){
+    html += '<div class="list">'+list.map(function(m){ return matchCard(m); }).join('')+'</div>';
+  }else{
+    html += emptyBlock(L('该筛选条件暂无赛事','No matches for this filter'));
+  }
+  html += '<div class="notice">'+L('所有赛事数据均为演示示例，实际运营需接入授权体育数据供应商。','All fixtures are demo data; production requires an authorised sports data feed.')+'</div>';
+  html += '</div></main>';
+  return html;
+}
+
+function emptyBlock(txt, sub){
+  return '<div class="empty"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.5">'+
+    '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 13h3M8 16.5h6"/></svg>'+
+    '<b>'+txt+'</b><span style="font-size:12px">'+(sub || L('换个条件试试','Try another filter'))+'</span></div>';
+}
+
+/* ---------------- 9. 视图：实时比分 ---------------- */
+function renderLive(){
+  var live = MATCHES.filter(function(m){ return m.st === 'live'; });
+  var ft = MATCHES.filter(function(m){ return m.st === 'ft'; }).slice(0,4);
+  var html = '<main><div class="wrap">'+
+    '<div class="card" style="display:flex;align-items:center;gap:10px;padding:12px">'+
+      '<span class="pill-live"><i></i>'+L('实时','LIVE')+'</span>'+
+      '<div style="min-width:0"><b style="font-size:13.5px">'+L('比分实时推送','Live score feed')+'</b>'+
+      '<div style="font-size:10.5px;color:var(--t3)">'+L('WebSocket 通道 · 每 30 秒刷新比赛时间','WebSocket channel · minute refresh every 30s')+'</div></div>'+
+      '<span class="tag g" style="margin-left:auto">'+live.length+' '+L('场进行中','live')+'</span></div>'+
+    '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('进行中','In play')+'</h2><span class="cnt">'+live.length+'</span></div>'+
+    '<div class="list">'+live.map(function(m){ return matchCard(m); }).join('')+'</div></section>'+
+    '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('今日已结束','Finished today')+'</h2></div>'+
+    '<div class="list">'+ft.map(function(m){ return matchCard(m); }).join('')+'</div></section>'+
+    '<div class="notice">'+L('演示环境使用本地定时器模拟比赛分钟推进，未连接真实数据源。','Demo mode advances the clock locally; no live feed is connected.')+'</div>'+
+    '</div></main>';
+  return html;
+}
+
+/* ---------------- 10. 视图：数据分析 ---------------- */
+function renderStats(){
+  var rows = STANDINGS.EPL;
+  var html = '<main><div class="wrap"><div class="dbody">'+
+    '<h1 style="margin:4px 0 12px;font-size:19px;font-weight:800">'+L('数据分析中心','Analytics centre')+'</h1>'+
+    '<div class="subtabs">'+
+      '<button class="on">'+L('联赛排名','Standings')+'</button>'+
+      '<button data-act="notice">'+L('射手榜','Scorers')+'</button>'+
+      '<button data-act="notice">'+L('球队攻防','Team stats')+'</button>'+
+    '</div>'+
+    '<div class="card" style="margin-top:12px"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span>'+
+      '<h2 style="font-size:14px">'+L('英超积分榜','Premier League table')+'</h2>'+
+      '<span class="more">'+L('第 15 轮','Round 15')+'</span></div>'+
+      '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球队','Team')+'</th><th>'+L('场','P')+'</th><th>'+L('胜','W')+'</th><th>'+L('平','D')+'</th><th>'+L('负','L')+'</th><th>'+L('进/失','GF/GA')+'</th><th>'+L('积分','Pts')+'</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    html += '<tr><td><b>'+(r[0]==='1'?'<span style="color:#00C878">1</span>':r[0])+'</b></td>'+
+      '<td><div style="display:flex;align-items:center;gap:8px">'+crest(r[1],22)+'<b>'+L(r[2],r[3])+'</b></div></td>'+
+      '<td>'+r[4]+'</td><td>'+r[5]+'</td><td>'+r[6]+'</td><td>'+r[7]+'</td><td>'+r[8]+' / '+r[9]+'</td>'+
+      '<td><b style="font-family:Barlow">'+r[10]+'</b></td></tr>';
+  });
+  html += '</tbody></table></div></div>';
+
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span><h2 style="font-size:14px">'+L('射手榜','Top scorers')+'</h2></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球员','Player')+'</th><th>'+L('球队','Team')+'</th><th>'+L('进球','Goals')+'</th></tr></thead><tbody>';
+  SCORERS.forEach(function(s){
+    html += '<tr><td><b>'+s[0]+'</b></td><td><b>'+L(s[1],s[3])+'</b></td><td>'+L(s[2],s[4])+'</td><td><b style="font-family:Barlow;color:#00C878">'+s[5]+'</b></td></tr>';
+  });
+  html += '</tbody></table></div></div>';
+
+  html += '<div class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('联赛数据洞察','League insights')+'</h2></div><div class="igrid">'+
+    icard(L('场均射门','Shots per match'),'24.6',L('双方合计','Both teams combined'))+
+    icard(L('场均犯规','Fouls per match'),'21.8',L('联赛平均','League average'))+
+    icard(L('零封场次占比','Clean sheet share'),'27%',L('本赛季','This season'))+
+    icard(L('逆转取胜','Comeback wins'),'9',L('落后后取胜','Wins after trailing'))+
+    '</div></div>';
+
+  html += '<div class="card" style="margin-top:12px"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span><h2 style="font-size:14px">'+L('大小球分布','Over/Under distribution')+'</h2></div>';
+  [['0-1 '+L('球','goals'),18],['2 '+L('球','goals'),24],['3 '+L('球','goals'),31],['4+ '+L('球','goals'),27]].forEach(function(d){
+    html += '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--t2);margin-bottom:5px">'+
+      '<span>'+d[0]+'</span><span class="num">'+d[1]+'%</span></div>'+
+      '<div class="barwrap"><i class="l" style="width:'+d[1]+'%"></i></div></div>';
+  });
+  html += '</div>';
+
+  html += '<div class="notice">'+L('统计口径：演示数据，仅用于界面展示。','Metrics are demo data for interface presentation only.')+'</div>';
+  html += '</div></div></main>';
+  return html;
+}
+
+/* ---------------- 11. 视图：赛事详情 ---------------- */
+var DETAIL_TABS = [['match','比赛','Match'],['events','动画','Events'],['stats','数据','Stats'],['lineup','阵容','Lineups'],['analysis','分析','Analysis'],['h2h','历史交锋','H2H']];
+
+function countdownText(m){
+  if(m.st !== 'up') return '';
+  var now = new Date();
+  var p = m.time.split(':');
+  var t = new Date(now.getTime());
+  t.setHours(+p[0], +p[1], 0, 0);
+  if(m.day === 'tmr') t.setDate(t.getDate() + 1);
+  if(m.day === 'wed'){ var add = (3 - t.getDay() + 7) % 7 || 7; t.setDate(t.getDate() + add); }
+  var diff = t - now;
+  if(diff <= 0) return L('即将开始','Starting soon');
+  var hh = Math.floor(diff / 3600000), mm = Math.floor((diff % 3600000) / 60000);
+  return L('距开赛 ','Kick-off in ') + hh + L(' 小时 ','h ') + mm + L(' 分','m');
+}
+
+function renderDetail(){
+  var m = matchById(state.route.id) || MATCHES[0];
+  var mkts = marketsFor(m);
+  var html = '<main style="padding-top:0"><div class="wrap">';
+
+  html += '<div class="dbar">'+
+    '<button class="back" data-act="go" data-to="matches"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="2" stroke-linecap="round"><path d="M14 5l-7 7 7 7"/></svg></button>'+
+    '<span class="ti">'+lgName(m.lg)+' · '+tname(m.h)+' '+L('对','vs')+' '+tname(m.a)+'</span>'+
+    '<span class="sp"><button class="icon-btn" data-act="notice"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg></button></span>'+
+    '</div>';
+
+  /* 记分牌 */
+  var scTxt = m.sc ? '<div class="sb-sc"><span>'+m.sc[0]+'</span><span class="c">:</span><span>'+m.sc[1]+'</span></div>'
+                   : '<div class="sb-sc pre">'+m.time+'</div>';
+  html += '<section class="sboard"><div class="stripes"></div>'+
+    '<div class="sb-top"><span class="mc-lg"><i></i>'+lgName(m.lg)+'</span><span>'+fmtTime(m)+'</span>'+
+      (m.st==='live'?'<span class="pill-live" style="margin-left:auto"><i></i>'+L('进行中','LIVE')+" <span data-min-for=\""+m.id+"\">"+liveMin(m)+"'</span></span>"
+        :(m.st==='up'?'<span class="pill" style="margin-left:auto">'+L('未开始','Upcoming')+'</span>'
+        :'<span class="pill" style="margin-left:auto">'+L('已结束','Full time')+'</span>'))+'</div>'+
+    '<div class="sb-main">'+
+      '<div class="sb-team">'+crest(m.h,56)+'<span class="nm">'+tname(m.h)+'</span>'+
+        '<span class="frm">'+formFor(m.h).map(function(f){ return f; }).join(' ')+'</span></div>'+
+      '<div class="sb-mid">'+scTxt+
+        '<div class="sb-sub">'+(m.st==='live'? L('比分实时更新','Live score') : (m.st==='up'? countdownText(m) : L('比赛已结束','Match finished')))+'</div>'+
+      '</div>'+
+      '<div class="sb-team">'+crest(m.a,56)+'<span class="nm">'+tname(m.a)+'</span>'+
+        '<span class="frm">'+formFor(m.a).join(' ')+'</span></div>'+
+    '</div>'+
+    '<div class="hero-odds" style="margin-bottom:0">'+
+      heroOdds(m,'h',L('主胜','Home'))+heroOdds(m,'d',L('平局','Draw'))+heroOdds(m,'a',L('客胜','Away'))+
+    '</div>'+
+    '</section>';
+
+  /* 标签 */
+  html += '<div class="tabs">';
+  DETAIL_TABS.forEach(function(tb){
+    html += '<button class="'+(state.tab===tb[0]?'on':'')+'" data-act="tab" data-t="'+tb[0]+'">'+L(tb[1],tb[2])+'</button>';
+  });
+  html += '</div>';
+
+  html += '<div class="dbody"><div class="tabpane">';
+  if(state.tab === 'match') html += paneMatch(m);
+  else if(state.tab === 'events') html += paneEvents(m);
+  else if(state.tab === 'stats') html += paneStats(m);
+  else if(state.tab === 'lineup') html += paneLineup(m);
+  else if(state.tab === 'analysis') html += paneAnalysis(m);
+  else html += paneH2H(m);
+  html += '</div>';
+
+  /* 玩法区 */
+  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('彩票玩法','Markets')+'</h2>'+
+    '<span class="tag" style="margin-left:auto">'+L('虚拟积分','Virtual points')+'</span></div>'+
+    marketBlock(m, mkts, '1x2', 'ah', L('传统足球彩票','Traditional'))+
+    marketBlock(m, mkts, 'goals', 'htft', L('进球玩法','Goals'))+
+    marketBlock(m, mkts, 'ou', 'score', L('赛事数据玩法','Match data'))+
+    '<div class="notice">'+L('赔率为演示数据，实际业务需使用授权数据源并做合规审查。','Odds are demo data; production requires licensed feeds and compliance review.')+'</div>'+
+    '</section></div>';
+
+  html += '</div></main>';
+  return html;
+}
+
+function marketBlock(m, mkts, k1, k2, groupLabel){
+  var html = '<div class="market" style="background:transparent;padding:0;border:0">'+
+    '<div style="font-size:11px;color:var(--t3);letter-spacing:.08em;margin:2px 0 8px">'+groupLabel+'</div>';
+  [k1,k2].forEach(function(k){
+    var mk = mkts[k];
+    html += '<div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px">'+
+      '<h4>'+L(mk.cn,mk.en)+(mk.line?' <span class="tag" style="font-size:9.5px">'+mk.line+'</span>':'')+'</h4>'+
+      '<div class="picks '+mk.layout+'">';
+    mk.picks.forEach(function(p){
+      var on = state.slip.some(function(s){ return s.mid===m.id && s.mk===k && s.pk===p.k; });
+      html += '<button class="pick '+(on?'on':'')+'" data-act="pick" data-id="'+m.id+'" data-mk="'+k+'" data-pk="'+p.k+'">'+
+        '<em>'+L(p.cn,p.en)+'</em><b>'+n2(p.od)+'</b></button>';
+    });
+    html += '</div></div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+function paneMatch(m){
+  var info = [
+    [L('联赛','Competition'), lgName(m.lg)],
+    [L('开赛时间','Kick-off'), dayLabel(m.day) + ' ' + m.time],
+    [L('比赛场地','Venue'), m.venue],
+    [L('主裁判','Referee'), m.ref],
+    [L('比赛状态','Status'), stateLabel(m)],
+    [L('让球盘口','Handicap'), m.o.ahl],
+    [L('大小球盘口','O/U line'), m.o.oul],
+    [L('数据来源','Feed'), L('演示数据','Demo feed')]
+  ];
+  var html = '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('比赛信息','Match info')+'</h2></div>';
+  info.forEach(function(r){
+    html += '<div class="sumrow" style="border-bottom:1px dashed rgba(255,255,255,.05);padding:8px 0">'+
+      '<span>'+r[0]+'</span><b style="font-family:inherit;font-size:12.5px;color:#fff">'+r[1]+'</b></div>';
+  });
+  html += '</div>';
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('近期状态','Recent form')+'</h2></div>'+
+    formRow(m.h) + formRow(m.a) + '</div>';
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('赛场条件','Conditions')+'</h2></div>'+
+    '<div class="sumrow"><span>'+L('天气','Weather')+'</span><b style="font-family:inherit;font-size:12.5px">'+L('晴 24°C','Clear 24°C')+'</b></div>'+
+    '<div class="sumrow"><span>'+L('场地状况','Pitch')+'</span><b style="font-family:inherit;font-size:12.5px">'+L('良好','Good')+'</b></div>'+
+    '<div class="sumrow"><span>'+L('观众容量','Attendance')+'</span><b style="font-family:Barlow;font-size:13px">54,000</b></div></div>';
+  return html;
+}
+
+function formRow(teamId){
+  var forms = formFor(teamId);
+  var html = '<div style="display:flex;align-items:center;gap:9px;padding:7px 0">'+crest(teamId,24)+
+    '<span style="font-size:12.5px;font-weight:600">'+tname(teamId)+'</span><div style="margin-left:auto;display:flex;gap:4px">';
+  forms.forEach(function(f){
+    var col = f==='W' ? '#00C878' : (f==='D' ? '#5F6E85' : '#FF4D5E');
+    html += '<span style="width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:9.5px;font-weight:700;color:#fff;background:'+col+'33;border:1px solid '+col+'66">'+f+'</span>';
+  });
+  html += '</div></div>';
+  return html;
+}
+
+function paneEvents(m){
+  if(m.st === 'up') return '<div class="card">'+emptyBlock(L('比赛尚未开始','Match has not started'), L('开赛后这里会显示进球、红黄牌与换人','Goals, cards and subs appear after kick-off'))+'</div>';
+  var evts = eventsFor(m);
+  var map = {
+    start:['▶',L('比赛开始','Kick-off')], half:['Ⅱ',L('半场结束','Half-time')], end:['■',L('全场结束','Full time')],
+    goal:['⚽',L('进球','Goal')], yellow:['▮',L('黄牌','Yellow')], red:['▮',L('红牌','Red')],
+    sub:['⇄',L('换人','Sub')]
+  };
+  return '<div class="card">'+evts.map(function(e){
+    var label = map[e.type] ? map[e.type][1] : e.type;
+    var who = e.team ? tname(e.team) : '';
+    return '<div class="evt" data-type="'+e.type+'"><div class="mn">'+e.m+"'"+'</div><div class="bx">'+
+      '<b>'+label+(who?' · '+who:'')+'</b>'+
+      '<small>'+(e.scorer || (e.type==='goal'? L('比分更新','Score updated') : L('比赛事件','Match event')))+'</small></div></div>';
+  }).join('')+'</div>';
+}
+
+function paneStats(m){
+  if(m.st === 'up') return '<div class="card">'+emptyBlock(L('比赛尚未开始，暂无技术统计','No stats before kick-off'), L('数据将在开赛后实时更新','Stats update live after kick-off'))+'</div>';
+  var rows = statsFor(m);
+  var html = '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-size:12px">'+
+    '<div style="display:flex;align-items:center;gap:7px">'+crest(m.h,24)+'<b>'+tname(m.h)+'</b></div>'+
+    '<div style="display:flex;align-items:center;gap:7px"><b>'+tname(m.a)+'</b>'+crest(m.a,24)+'</div></div>';
+  rows.forEach(function(r){
+    var total = r.h + r.a || 1;
+    html += '<div class="statrow">'+
+      '<span class="v" style="text-align:left">'+r.h+(r.unit||'')+'</span>'+
+      '<div><div class="lb">'+L(r.cn,r.en)+'</div><div class="barwrap">'+
+        '<i class="l" style="width:'+(r.h/total*100)+'%"></i><i class="r" style="width:'+(r.a/total*100)+'%"></i>'+
+      '</div></div>'+
+      '<span class="v" style="text-align:right">'+r.a+(r.unit||'')+'</span></div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+function paneLineup(m){
+  var h = playersFor(m.h, m.id), a = playersFor(m.a, m.id + 'x');
+  var html = '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">'+
+    '<span class="tag g">'+L('首发阵容','Starting XI')+'</span><span class="tag">'+h.formation+' / '+a.formation+'</span></div>'+
+    '<div class="lineup"><div class="lu-col"><div class="hd">'+crest(m.h,24)+tname(m.h)+'</div>';
+  h.xi.forEach(function(p){ html += '<div class="lu-row"><span class="no">'+p.no+'</span><span>'+p.name+'</span><span class="po">'+p.pos+'</span></div>'; });
+  html += '</div><div class="lu-col"><div class="hd">'+crest(m.a,24)+tname(m.a)+'</div>';
+  a.xi.forEach(function(p){ html += '<div class="lu-row"><span class="no">'+p.no+'</span><span>'+p.name+'</span><span class="po">'+p.pos+'</span></div>'; });
+  html += '</div></div></div>';
+
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span><h2 style="font-size:14px">'+L('替补席','Substitutes')+'</h2></div>'+
+    '<div class="lineup"><div class="lu-col">';
+  h.sub.forEach(function(p){ html += '<div class="lu-row"><span class="no">'+p.no+'</span><span>'+p.name+'</span><span class="po">'+p.pos+'</span></div>'; });
+  html += '</div><div class="lu-col">';
+  a.sub.forEach(function(p){ html += '<div class="lu-row"><span class="no">'+p.no+'</span><span>'+p.name+'</span><span class="po">'+p.pos+'</span></div>'; });
+  html += '</div></div></div>';
+  return html;
+}
+
+function paneAnalysis(m){
+  var rows = statsFor(m);
+  var shots = rows[1], onTarget = rows[2], corners = rows[3];
+  var html = '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('近期表现','Recent performance')+'</h2></div>'+
+    formRow(m.h) + formRow(m.a) +
+    '<div class="sumrow" style="border-top:1px dashed rgba(255,255,255,.06);margin-top:6px"><span>'+L('近 5 场胜率','Win rate (last 5)')+'</span>'+
+    '<b style="font-family:Barlow">60% / 40%</b></div></div>';
+
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('主客场表现','Home / away form')+'</h2></div>'+
+    '<div class="sumrow"><span>'+tname(m.h)+' '+L('主场','home')+'</span><b style="font-family:Barlow">6'+L('胜','W')+' 2'+L('平','D')+' 1'+L('负','L')+'</b></div>'+
+    '<div class="sumrow"><span>'+tname(m.a)+' '+L('客场','away')+'</span><b style="font-family:Barlow">4'+L('胜','W')+' 3'+L('平','D')+' 2'+L('负','L')+'</b></div>'+
+    '<div class="sumrow"><span>'+L('场均进球','Goals per game')+'</span><b style="font-family:Barlow">2.1 / 1.6</b></div>'+
+    '<div class="sumrow"><span>'+L('场均失球','Conceded per game')+'</span><b style="font-family:Barlow">1.0 / 1.2</b></div></div>';
+
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('技术数据对比','Technical comparison')+'</h2></div>'+
+    '<div class="sumrow"><span>'+L('射门 / 射正','Shots / on target')+'</span><b style="font-family:Barlow">'+shots.h+' / '+onTarget.h+' vs '+shots.a+' / '+onTarget.a+'</b></div>'+
+    '<div class="sumrow"><span>'+L('角球','Corners')+'</span><b style="font-family:Barlow">'+corners.h+' vs '+corners.a+'</b></div>'+
+    '<div class="sumrow"><span>'+L('控球率','Possession')+'</span><b style="font-family:Barlow">'+rows[0].h+'% vs '+rows[0].a+'%</b></div></div>';
+
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('联赛排名','League position')+'</h2></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球队','Team')+'</th><th>'+L('场','P')+'</th><th>'+L('积分','Pts')+'</th></tr></thead><tbody>'+
+    STANDINGS.EPL.slice(0,5).map(function(r){
+      return '<tr><td>'+r[0]+'</td><td><div style="display:flex;align-items:center;gap:7px">'+crest(r[1],20)+'<b>'+L(r[2],r[3])+'</b></div></td><td>'+r[4]+'</td><td><b style="font-family:Barlow">'+r[10]+'</b></td></tr>';
+    }).join('')+'</tbody></table></div></div>';
+  return html;
+}
+
+function paneH2H(m){
+  var list = h2hFor(m);
+  var winH = 0, winA = 0, draw = 0;
+  list.forEach(function(x){
+    var hs = x.sc[0], as = x.sc[1];
+    var hIsHome = x.home === m.h;
+    var gh = hIsHome ? hs : as, ga = hIsHome ? as : hs;
+    if(gh > ga) winH++; else if(gh < ga) winA++; else draw++;
+  });
+  var html = '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('历史交锋总览','Head to head')+'</h2></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:12px">'+
+    '<div style="padding:10px;border-radius:11px;background:rgba(255,255,255,.04)"><div style="font-family:Barlow;font-size:20px;font-weight:700;color:#00C878">'+winH+'</div><small style="font-size:10px;color:var(--t3)">'+tname(m.h)+' '+L('胜','wins')+'</small></div>'+
+    '<div style="padding:10px;border-radius:11px;background:rgba(255,255,255,.04)"><div style="font-family:Barlow;font-size:20px;font-weight:700">'+draw+'</div><small style="font-size:10px;color:var(--t3)">'+L('平局','draws')+'</small></div>'+
+    '<div style="padding:10px;border-radius:11px;background:rgba(255,255,255,.04)"><div style="font-family:Barlow;font-size:20px;font-weight:700;color:#FF8A94">'+winA+'</div><small style="font-size:10px;color:var(--t3)">'+tname(m.a)+' '+L('胜','wins')+'</small></div></div>';
+  list.forEach(function(x){
+    html += '<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.06)">'+
+      '<span style="font-size:10.5px;color:var(--t3);width:74px;flex:0 0 auto">'+x.date+'<br>'+x.comp+'</span>'+
+      '<div style="flex:1;display:flex;align-items:center;gap:7px;min-width:0">'+crest(x.home,20)+'<span style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+tname(x.home)+'</span></div>'+
+      '<span style="font-family:Barlow;font-weight:700;font-size:13px;padding:2px 8px;border-radius:6px;background:rgba(0,200,120,.12);color:#5CF5B8">'+x.sc[0]+' : '+x.sc[1]+'</span>'+
+      '<div style="flex:1;display:flex;align-items:center;gap:7px;justify-content:flex-end;min-width:0"><span style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+tname(x.away)+'</span>'+crest(x.away,20)+'</div>'+
+      '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+function renderDetailBar(){
+  var n = state.slip.length;
+  var last = n ? state.slip[n-1] : null;
+  var mode = last ? L(marketsFor(matchById(last.mid))[last.mk].cn, marketsFor(matchById(last.mid))[last.mk].en) : L('未选择','None');
+  var amts = [10,50,100,500];
+  var html = '<div class="slipbar"><div class="in" style="flex-direction:column;align-items:stretch;gap:8px">'+
+    '<div style="display:flex;align-items:center;gap:10px">'+
+      '<div class="tx"><b>'+L('已选','Selected')+' '+n+' '+L('场','match(es)')+(n?' · '+ticketType():'')+'</b>'+
+      '<small>'+L('当前玩法','Market')+'：'+mode+'　'+L('预计返还','Return')+' <em>'+(n?money(potentialReturn()):'0')+'</em></small></div>'+
+      '<button class="btn btn-p" style="margin-left:auto;'+(n?'':'opacity:.5')+'" data-act="'+(n?'openBet':'toastPick')+'">'+L('确认投注','Place bet')+'</button>'+
+    '</div>'+
+    '<div style="display:flex;align-items:center;gap:6px">'+
+      '<span style="font-size:10.5px;color:var(--t3)">'+L('金额','Stake')+'</span>'+
+      amts.map(function(a){
+        return '<button class="amt" style="height:28px;font-size:11.5px;flex:0 0 auto;padding:0 10px;'+(state.stake===a?'background:rgba(0,200,120,.16);border-color:rgba(0,200,120,.5);color:#5CF5B8;':'')+'" data-act="amt" data-v="'+a+'">'+a+'</button>';
+      }).join('')+
+      '<span style="margin-left:auto;font-size:10.5px;color:var(--t3)">'+L('虚拟积分','Virtual pts')+'</span>'+
+    '</div></div></div>';
+  return html;
+}
+
+/* ---------------- 12. 视图：投注页 ---------------- */
+function slipItemHtml(s, i){
+  var m = matchById(s.mid);
+  var mk = marketsFor(m)[s.mk];
+  var p = null;
+  mk.picks.forEach(function(x){ if(x.k === s.pk) p = x; });
+  var label = p ? L(p.cn, p.en) : s.pk;
+  return '<div class="slipitem"><span class="no"></span><div class="tx">'+
+    '<b>'+tname(m.h)+' vs '+tname(m.a)+'</b>'+
+    '<small>'+lgName(m.lg)+' · '+L(mk.cn,mk.en)+(mk.line?' '+mk.line:'')+' · '+label+'</small></div>'+
+    '<div class="rt"><b>'+n2(s.od)+'</b><span class="del" data-act="removeSlip" data-i="'+i+'">'+L('删除','Remove')+'</span></div></div>';
+}
+
+function betSummaryHtml(){
+  var n = state.slip.length;
+  return '<div class="sumrow"><span>'+L('投注总金额','Total stake')+'</span><b id="sumStake">'+money(state.stake)+'</b></div>'+
+    '<div class="sumrow"><span>'+L('预计奖金','Potential win')+'</span><b id="sumRet">'+money(Math.max(0, potentialReturn() - state.stake))+'</b></div>'+
+    '<div class="sumrow"><span>'+L('当前投注数量','Selections')+'</span><b style="font-family:inherit;font-size:13px">'+n+' '+L('场','match(es)')+'</b></div>'+
+    '<div class="sumrow"><span>'+L('投注类型','Bet type')+'</span><b style="font-family:inherit;font-size:13px">'+ticketType()+'</b></div>'+
+    '<div class="sumrow big" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>'+L('预计返还','Est. return')+'</span><b>'+money(potentialReturn())+' <span style="font-size:11px;color:var(--t3)">'+L('积分','pts')+'</span></b></div>';
+}
+
+function renderBet(){
+  var html = '<main><div class="wrap">'+
+    '<div style="display:flex;align-items:center;gap:9px;margin:4px 0 12px">'+
+    '<h1 style="margin:0;font-size:19px;font-weight:800">'+L('投注单','Bet slip')+'</h1>'+
+    '<span class="tag '+(state.slip.length?'g':'')+'">'+state.slip.length+' '+L('场','match(es)')+'</span>'+
+    (state.slip.length?'<button class="btn btn-plain" style="margin-left:auto;font-size:12px" data-act="clearSlip">'+L('清空','Clear')+'</button>':'')+
+    '</div>';
+
+  if(!state.slip.length){
+    html += '<div class="card">'+emptyBlock(L('投注单还是空的','Your bet slip is empty'), L('从赛事里选择一个玩法开始','Pick a market from any match to start'))+
+      '<div style="text-align:center;padding-bottom:8px"><button class="btn btn-p btn-lg" data-act="go" data-to="matches">'+L('去选比赛','Browse matches')+'</button></div></div>';
+  }else{
+    html += '<div class="card"><div class="sec-h" style="margin-bottom:6px"><span class="bar"></span><h2 style="font-size:13.5px">'+L('已选赛事','Selections')+'</h2></div>'+
+      state.slip.map(slipItemHtml).join('')+'</div>';
+
+    html += '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:13.5px">'+L('投注金额','Stake')+'</h2></div>'+
+      '<div class="amtgrid">'+[10,50,100,500,1000].map(function(a){
+        return '<button class="amt '+(state.stake===a?'on':'')+'" data-act="amt" data-v="'+a+'">'+a+'</button>';
+      }).join('')+'</div>'+
+      '<input class="amtin" id="stakeInput" type="number" min="1" placeholder="'+L('自定义金额','Custom amount')+'" value="'+state.stake+'">'+
+      '<div style="font-size:10.5px;color:var(--t3);margin-top:7px">'+L('可用余额','Available')+'：<span style="color:#00C878;font-family:Barlow">'+money(state.balance)+'</span> '+L('积分','pts')+'</div></div>';
+
+    html += '<div class="card"><div class="sec-h" style="margin-bottom:6px"><span class="bar"></span><h2 style="font-size:13.5px">'+L('投注信息','Bet summary')+'</h2></div>'+betSummaryHtml()+'</div>';
+
+    html += '<div style="margin-top:14px"><button class="btn btn-p btn-lg" style="width:100%" data-act="openBet">'+L('确认投注','Confirm bet')+'</button>'+
+      '<div style="font-size:10.5px;color:var(--t3);text-align:center;margin-top:8px;line-height:1.6">'+
+      L('模拟投注仅使用虚拟积分，不构成任何真实货币交易。','Simulated betting uses virtual points only; no real-money transaction.')+'</div></div>';
+  }
+
+  /* 记录 */
+  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('投注记录','Bet history')+'</h2>'+
+    '<span class="cnt">'+state.bets.length+'</span></div>';
+  if(!state.bets.length){
+    html += '<div class="card">'+emptyBlock(L('暂无投注记录','No bet records yet'), L('完成一笔投注后会显示在这里','Your tickets will appear here'))+'</div>';
+  }else{
+    html += '<div class="bets">';
+    state.bets.forEach(function(b){
+      var first = b.items[0];
+      var m = matchById(first.mid);
+      var mk = marketsFor(m)[first.mk];
+      var p = null; mk.picks.forEach(function(x){ if(x.k===first.pk) p = x; });
+      var stTag = b.status === 'pending' ? '<span class="tag y">'+L('待结算','Pending')+'</span>'
+        : (b.status === 'won' ? '<span class="tag g">'+L('已中奖','Won')+'</span>' : '<span class="tag r">'+L('未中奖','Lost')+'</span>');
+      var res = b.status === 'pending' ? '—' : ('<span style="font-family:Barlow">'+(b.status==='won'? '+'+money(b.ret) : '0')+'</span>');
+      html += '<div class="bcard"><div class="hd"><b>#'+b.id+'</b><span style="margin-left:auto">'+stTag+'</span></div>'+
+        '<div class="m">'+tname(m.h)+' vs '+tname(m.a)+(b.items.length>1?'<span class="tag">+'+ (b.items.length-1) +'</span>':'')+'</div>'+
+        '<div class="meta">'+lgName(m.lg)+' · '+L(mk.cn,mk.en)+' · '+(p?L(p.cn,p.en):'')+' @ '+n2(first.od)+' · '+ticketTypeOf(b)+'</div>'+
+        '<div class="ft"><div><small>'+L('投注金额','Stake')+'</small><b>'+money(b.stake)+'</b></div>'+
+          '<div><small>'+L('预计返还','Return')+'</small><b style="color:#5CF5B8">'+money(b.ret)+'</b></div>'+
+          '<div><small>'+L('结算结果','Settlement')+'</small><b style="color:'+(b.status==='won'?'#5CF5B8':(b.status==='lost'?'#FF808C':'#9AA9BC'))+'">'+res+'</b></div>'+
+          '<div style="margin-left:auto;text-align:right"><small>'+L('投注时间','Time')+'</small><b style="font-family:inherit;font-size:10.5px;color:var(--t3);white-space:nowrap">'+b.time+'</b></div></div>'+
+        '</div>';
+    });
+    html += '</div>';
+  }
+  html += '</section>';
+  html += '</div></main>';
+  return html;
+}
+
+/* ---------------- 13. 视图：个人中心 ---------------- */
+function renderMe(){
+  var u = state.user;
+  var pending = state.bets.filter(function(b){ return b.status === 'pending'; }).length;
+  var won = state.bets.filter(function(b){ return b.status === 'won'; }).length;
+  var html = '<main><div class="wrap">';
+
+  html += '<section class="profile"><div class="row">'+
+    '<div class="avatar">'+(u.loggedIn ? (state.lang==='en'?'PL':'体') : '?')+'</div>'+
+    '<div class="info"><b>'+(u.loggedIn ? u.name : L('未登录','Guest'))+'<span class="lvl">'+(u.loggedIn?u.level:'—')+'</span></b>'+
+      '<small>'+(u.loggedIn ? u.acct : L('登录后查看账户信息','Sign in to view your account'))+'</small></div>'+
+    (u.loggedIn ? '<button class="btn btn-o" style="margin-left:auto" data-act="logout">'+L('退出','Sign out')+'</button>'
+      : '<button class="btn btn-p" style="margin-left:auto" data-act="go" data-to="login">'+L('登录 / 注册','Sign in')+'</button>')+
+    '</div>'+
+    '<div class="balbox">'+
+      '<div class="b"><small>'+L('账户余额','Balance')+'</small><b>'+money(state.balance)+'</b></div>'+
+      '<div class="b"><small>'+L('当前投注','Pending')+'</small><b>'+pending+'</b></div>'+
+      '<div class="b"><small>'+L('中奖记录','Won')+'</small><b>'+won+'</b></div>'+
+    '</div></section>';
+
+  html += '<div class="quad" style="margin-top:12px">'+
+    qi('充值',['Recharge'],'M12 4v16M4 12h16')+
+    qi('提现',['Withdraw'],'M12 20V4M4 12h16')+
+    qi('明细',['Statement'],'M5 4h14v16H5zM8 9h8M8 13h8')+
+    qi('客服',['Support'],'M4 12a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2h-2M4 12v4a2 2 0 0 0 2 2')+
+    '</div>';
+
+  var acct = [
+    [L('账户余额','Balance'), money(state.balance)+' '+L('积分','pts')],
+    [L('充值记录','Deposits'), '3 '+L('笔','records')],
+    [L('提现记录','Withdrawals'), '1 '+L('笔','records')],
+    [L('交易明细','Transactions'), '12 '+L('笔','records')]
+  ];
+  html += '<div class="card" style="margin-top:12px"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('账户管理','Account')+'</h2></div>';
+  acct.forEach(function(r){
+    html += '<div class="mrow" data-act="notice"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/></svg></div>'+
+      '<div class="tx"><b>'+r[0]+'</b></div><div class="rt">'+r[1]+' <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div></div>';
+  });
+  html += '</div>';
+
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('投注管理','Betting')+'</h2></div>';
+  [[L('当前投注','Pending bets'), pending],[L('历史投注','All bets'), state.bets.length],[L('已结算订单','Settled'), state.bets.length-pending],[L('中奖记录','Wins'), won]].forEach(function(r){
+    html += '<div class="mrow" data-act="go" data-to="bet"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><rect x="3.5" y="6" width="17" height="12" rx="2.4"/><path d="M3.5 10.5h17"/></svg></div>'+
+      '<div class="tx"><b>'+r[0]+'</b></div><div class="rt">'+r[1]+' <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div></div>';
+  });
+  html += '</div>';
+
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('账户安全','Security')+'</h2></div>';
+  [[L('修改登录密码','Change password'),L('已设置','Set')],[L('手机号绑定','Phone binding'),'+95 9** *** 821'],
+   [L('登录设备管理','Devices'),'2 '+L('台','devices')],[L('实名认证','Identity verification'),L('未认证','Not verified')],
+   [L('账户安全设置','Security settings'),'']].forEach(function(r){
+    html += '<div class="mrow" data-act="notice"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><path d="M6 10V8a6 6 0 0 1 12 0v2"/><rect x="5" y="10" width="14" height="10" rx="2.5"/></svg></div>'+
+      '<div class="tx"><b>'+r[0]+'</b></div><div class="rt">'+r[1]+' <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div></div>';
+  });
+  html += '</div>';
+
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('客服中心','Support')+'</h2></div>';
+  [[L('在线客服','Live chat'),'24/7'],[L('常见问题','FAQ'),''],[L('账户问题反馈','Account feedback'),''],[L('联系客服','Contact us'),'support@leisure-sports.demo']].forEach(function(r){
+    html += '<div class="mrow" data-act="notice"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 16v-4M12 8.5v.5"/></svg></div>'+
+      '<div class="tx"><b>'+r[0]+'</b></div><div class="rt" style="font-size:11px">'+r[1]+'</div></div>';
+  });
+  html += '</div>';
+
+  html += '<div class="card"><div class="mrow" style="border:0;padding:2px 0"><div class="tx"><b>'+L('语言设置','Language')+'</b><small>'+L('随时切换界面语言','Switch interface language anytime')+'</small></div>'+
+    '<div class="rt"><div class="seg"><button class="'+(state.lang==='cn'?'on':'')+'" data-act="setLang" data-v="cn">简体中文</button><button class="'+(state.lang==='en'?'on':'')+'" data-act="setLang" data-v="en">English</button></div></div></div></div>';
+
+  html += '<div class="card" style="display:flex;align-items:center;gap:10px;justify-content:space-between">'+
+    '<div><b style="font-size:13px">'+L('管理后台','Admin console')+'</b><div style="font-size:10.5px;color:var(--t3)">'+L('赛事 / 用户 / 订单 / 财务 / 客服','Matches · Users · Orders · Finance')+'</div></div>'+
+    '<button class="btn btn-o" href="/admin" target="_blank">'+L('进入','Open')+'</button></div>';
+
+  html += '<div class="notice" style="padding-bottom:10px">'+L('演示账户：余额与订单保存在本机浏览器，仅用于功能演示。','Demo account: balance and orders are stored in your browser for demonstration only.')+'</div>';
+  html += '</div></main>';
+  return html;
+}
+
+function qi(cn, en, path){
+  return '<div class="qi" data-act="notice"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00C878" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></span>'+
+    L(cn,en)+'</div>';
+}
+
+/* ---------------- 14. 视图：登录 / 注册 ---------------- */
+function renderAuth(isReg){
+  state.authTab = isReg ? 'reg' : 'login';
+  var isPhone = state.authMode === 'phone';
+  var html = '<main><div class="wrap"><div class="auth">'+
+    '<div class="card" style="padding:18px">'+
+    '<div class="auth-hd"><b>'+(isReg?L('创建账户','Create account'):L('欢迎回来','Welcome back'))+'</b>'+
+    '<small>'+L('休闲体育 · 足球赛事数据平台','Leisure Sports · Football data platform')+'</small></div>'+
+    '<div class="subtabs" style="margin-bottom:14px">'+
+      '<button class="'+(isReg?'':'on')+'" data-act="go" data-to="login">'+L('登录','Sign in')+'</button>'+
+      '<button class="'+(isReg?'on':'')+'" data-act="go" data-to="register">'+L('注册','Sign up')+'</button>'+
+    '</div>'+
+    '<div class="seg" style="width:100%;display:flex;margin-bottom:14px">'+
+      '<button class="'+(isPhone?'on':'')+'" style="flex:1" data-act="authMode" data-v="phone">'+L('手机号','Phone')+'</button>'+
+      '<button class="'+(!isPhone?'on':'')+'" style="flex:1" data-act="authMode" data-v="email">'+L('邮箱','Email')+'</button>'+
+    '</div>'+
+    '<div class="field"><label>'+(isPhone?L('手机号','Phone number'):L('邮箱地址','Email address'))+'</label>'+
+    '<div class="bi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10 18h4"/></svg>'+
+    '<input id="fAcct" placeholder="'+(isPhone?'09 0000 0000':'name@example.com')+'"></div></div>'+
+    '<div class="field"><label>'+(isReg?L('登录密码','Password'):L('密码','Password'))+'</label>'+
+    '<div class="bi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V8a4 4 0 0 1 8 0v2"/></svg>'+
+    '<input id="fPwd" type="password" placeholder="'+L('请输入密码','Enter password')+'"></div></div>'+
+    (isReg ? '<div class="field"><label>'+L('确认密码','Confirm password')+'</label><div class="bi">'+
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'+
+      '<input id="fPwd2" type="password" placeholder="'+L('再次输入密码','Repeat password')+'"></div></div>' : '')+
+    '<div class="field"><label>'+L('验证码','Verification code')+'</label><div class="bi">'+
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h3M8 13h8"/></svg>'+
+      '<input id="fCode" placeholder="'+L('6 位验证码','6-digit code')+'"><button class="code" data-act="sendCode">'+L('获取验证码','Get code')+'</button></div></div>'+
+    '<div class="chk '+(state.remember?'on':'')+'" data-act="remember"><i>'+(state.remember?'✓':'')+'</i>'+
+      '<span>'+L('记住登录状态','Remember me')+'</span>'+
+      '<span style="margin-left:auto;color:#00C878" data-act="notice">'+(isReg?L('服务条款','Terms'):L('忘记密码','Forgot password'))+'</span></div>'+
+    '<button class="btn btn-p btn-lg" style="width:100%" data-act="submitAuth">'+(isReg?L('立即注册','Create account'):L('登录','Sign in'))+'</button>'+
+    '<div style="font-size:10px;color:var(--t3);line-height:1.7;margin-top:12px;text-align:center">'+
+      L('演示环境不做真实账号校验。涉及真钱投注的运营需完成年龄验证、身份验证及地区限制等合规要求。',
+        'Demo mode performs no real authentication. Real-money operation requires age, identity and jurisdiction checks.')+'</div>'+
+    '</div></div></div></main>';
+  return html;
+}
+
+/* ---------------- 15. 视图：管理后台 ---------------- */
+var ADMIN_NAV = [
+  ['overview','数据总览','Overview'],
+  ['users','用户管理','Users'],
+  ['matches','赛事管理','Matches'],
+  ['data','数据管理','Data'],
+  ['odds','赔率管理','Odds'],
+  ['orders','订单管理','Orders'],
+  ['finance','财务管理','Finance'],
+  ['service','客服管理','Support'],
+  ['settings','系统设置','Settings']
+];
+var A_USERS = [
+  ['U88204517','体育玩家','09***821','VIP 3','正常','126','2026-03-12'],
+  ['U88204518','阿森纳球迷','09***334','VIP 1','正常','42','2026-05-04'],
+  ['U88204519','南坎夜猫','09***901','普通','冻结','18','2026-06-11'],
+  ['U88204520','绿茵场老李','09***772','VIP 2','正常','87','2026-04-02'],
+  ['U88204521','曼城小将','09***110','普通','正常','9','2026-10-21'],
+  ['U88204522','数据控','09***556','VIP 2','正常','233','2026-02-18'],
+  ['U88204523','梅西时代','09***204','普通','未激活','0','2026-11-02'],
+  ['U88204524','凌晨看球','09***883','VIP 1','正常','51','2026-07-30']
+];
+var A_ORDERS = [
+  ['TY20261201-0182','U88204517','曼城 vs 阿森纳','胜平负 · 主胜','1,000','2026-12-01 09:12','待结算','—'],
+  ['TY20261201-0181','U88204522','皇马 vs 巴萨','大小球 · 大球 3/3.5','500','2026-12-01 08:55','待结算','—'],
+  ['TY20261201-0180','U88204518','利物浦 vs 切尔西','亚洲让球 · 主 -0.75','200','2026-12-01 08:40','待结算','—'],
+  ['TY20261130-0179','U88204520','拜仁 vs 多特','总进球数 · 5 球','300','2026-11-30 21:12','已结算','未中奖'],
+  ['TY20261130-0178','U88204517','国际米兰 vs AC米兰','胜平负 · 主胜','800','2026-11-30 21:05','已结算','中奖 1,720'],
+  ['TY20261130-0177','U88204521','里昂 vs 摩纳哥','比分 · 1:1','100','2026-11-30 20:48','已结算','中奖 660']
+];
+
+var A_ICONS = {
+  overview:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  users:'<circle cx="12" cy="8" r="3.2"/><path d="M5 20c.8-3.4 3.5-5 7-5s6.2 1.6 7 5"/>',
+  matches:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.6l3.5 2.5-1.3 4.2h-4.4L8.5 10.1z"/>',
+  data:'<path d="M4 20V9M10 20V4M16 20V12M22 20V7"/>',
+  odds:'<path d="M4 17l5-6 4 3 7-9"/><circle cx="20" cy="5" r="1.4"/>',
+  orders:'<rect x="3.5" y="6" width="17" height="12" rx="2.4"/><path d="M3.5 10.5h17M7 15.5h3"/>',
+  finance:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M8.8 14.2c.6 1 2.4 1.4 3.2 1.4 1.7 0 3-.8 3-2 0-2.6-6-1.4-6-4 0-1.2 1.3-2 3-2 .9 0 2.6.4 3.2 1.4"/>',
+  service:'<circle cx="12" cy="12" r="8.5"/><path d="M12 16.2v-4.4M12 8.4v.4"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3.6v2M12 18.4v2M3.6 12h2M18.4 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18"/>'
+};
+
+/* 管理后台登录页 */
+function adminLoginView(){
+  return '<div class="admin-auth"><main><div class="wrap" style="max-width:430px;padding-top:34px">'+
+    '<div class="card" style="padding:22px 18px">'+
+    '<div class="auth-hd"><b>'+L('管理后台登录','Admin sign in')+'</b>'+
+    '<small>'+L('休闲体育 · 运营控制台 · 仅授权人员可用','LEISURE SPORTS · ADMIN CONSOLE · AUTHORISED STAFF ONLY')+'</small></div>'+
+    '<div class="field"><label>'+L('管理员账号','Admin account')+'</label><div class="bi">'+
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c1-3.4 3.8-5.2 7.2-5.2s6.2 1.8 7.2 5.2"/></svg>'+
+      '<input id="fAdminUser" autocomplete="off" spellcheck="false" placeholder="admin"></div></div>'+
+    '<div class="field"><label>'+L('登录密码','Password')+'</label><div class="bi">'+
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V8a4 4 0 0 1 8 0v2"/></svg>'+
+      '<input id="fAdminPwd" type="password" placeholder="'+L('请输入密码','Enter password')+'"></div></div>'+
+    '<button class="btn btn-p btn-lg" style="width:100%;margin-top:2px" data-act="adminLogin">'+L('登录后台','Sign in')+'</button>'+
+    '<div class="notice" style="margin-top:14px;padding:12px 0 0;border-top:1px solid var(--line);border-bottom:0">'+
+      L('演示环境：管理员账号密码在浏览器端校验，未接入服务端鉴权；正式运营请改为服务端登录、会话与权限控制。',
+        'Demo mode: credentials are checked in the browser only. Production requires server-side auth, sessions and permissions.')+'</div>'+
+    '<div style="text-align:center;margin-top:8px"><a data-act="go" data-to="home" style="color:#00C878;font-size:12px;text-decoration:none">'+L('← 返回前台','← Back to app')+'</a></div>'+
+    '</div></div></main></div>';
+}
+
+function renderAdmin(){
+  if(!adminAuthed()) return adminLoginView();
+  var html = '<div class="admin">';
+  html += '<aside class="a-side"><div class="lg">'+logoMark(30)+'<span><b>'+L('休闲体育','LEISURE')+'</b><small>ADMIN CONSOLE</small></span></div>'+
+    '<div class="a-nav">';
+  ADMIN_NAV.forEach(function(n){
+    var on = state.admin === n[0];
+    html += '<button class="'+(on?'on':'')+'" data-act="adminNav" data-k="'+n[0]+'">'+
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="'+(on?'#00C878':'#5F6E85')+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+(A_ICONS[n[0]]||'')+'</svg>'+
+      '<span>'+L(n[1],n[2])+'</span></button>';
+  });
+  html += '</div><div style="margin-top:18px;padding:10px;border-radius:10px;background:rgba(0,200,120,.08);border:1px solid rgba(0,200,120,.2);font-size:10.5px;color:var(--t3);line-height:1.6">'+
+    L('系统运行正常<br>数据接口 · 演示模式','System healthy<br>Data feed · demo mode')+'</div></aside>';
+
+  html += '<div class="a-main"><div class="a-top">'+
+    '<div class="crumb">'+L('管理后台','Admin')+' / <b>'+adminTitle()+'</b></div>'+
+    '<div class="sp"><span class="tag g">'+L('演示数据','DEMO')+'</span>'+
+    '<button class="btn btn-o" data-act="go" data-to="home">'+L('返回前台','Back to app')+'</button>'+
+    '<button class="btn btn-o" data-act="adminLogout">'+L('退出登录','Sign out')+'</button>'+
+    '<div class="avatar" style="width:32px;height:32px;border-radius:9px;font-size:12px">'+ADMIN_ACCOUNT.user.charAt(0).toUpperCase()+'</div></div>'+
+    '</div><div class="a-body">';
+
+  html += '<div class="a-navm">';
+  ADMIN_NAV.forEach(function(n){
+    html += '<button class="'+(state.admin===n[0]?'on':'')+'" data-act="adminNav" data-k="'+n[0]+'">'+L(n[1],n[2])+'</button>';
+  });
+  html += '</div>';
+
+  if(state.admin === 'overview') html += adminOverview();
+  else if(state.admin === 'users') html += adminUsers();
+  else if(state.admin === 'matches') html += adminMatches();
+  else if(state.admin === 'data') html += adminData();
+  else if(state.admin === 'odds') html += adminOdds();
+  else if(state.admin === 'orders') html += adminOrders();
+  else if(state.admin === 'finance') html += adminFinance();
+  else if(state.admin === 'service') html += adminService();
+  else html += adminSettings();
+
+  html += '</div></div></div>';
+  return html;
+}
+function adminTitle(){
+  for(var i=0;i<ADMIN_NAV.length;i++){ if(ADMIN_NAV[i][0] === state.admin) return L(ADMIN_NAV[i][1], ADMIN_NAV[i][2]); }
+  return L('数据总览','Overview');
+}
+function kpi(label, value, delta){
+  return '<div class="kpi"><small>'+label+'</small><b>'+value+'</b>'+(delta?'<div class="dt">'+delta+'</div>':'')+'</div>';
+}
+function adminOverview(){
+  var html = '<div class="kpis">'+
+    kpi(L('用户总数','Total users'),'18,420','<em>+6.2%</em> '+L('环比','MoM'))+
+    kpi(L('今日新增','New today'),'128','<em>+12.5%</em>')+
+    kpi(L('活跃用户','Active users'),'5,860','<em>31.8%</em> '+L('活跃率','rate'))+
+    kpi(L('赛事总数','Fixtures'),'19','9 '+L('个联赛','leagues'))+
+    kpi(L('进行中比赛','Live now'),'5','<em>实时</em>')+
+    kpi(L('今日订单','Orders today'),'286','<em>96.4%</em> '+L('成功','success'))+
+    '</div>';
+
+  html += '<div class="panel"><div class="panel-h"><b>'+L('近 7 日投注趋势','7-day betting trend')+'</b><span class="sp">'+L('单位：订单数','Unit: orders')+'</span></div>'+
+    '<div class="chart">'+[62,74,58,91,86,112,128].map(function(v,i){
+      var days = state.lang==='en'?['M','T','W','T','F','S','S']:['一','二','三','四','五','六','日'];
+      return '<div class="col"><i style="height:'+(v/128*100)+'%"></i><small>'+days[i]+'</small></div>';
+    }).join('')+'</div></div>';
+
+  html += '<div class="panel"><div class="panel-h"><b>'+L('系统运行状态','System status')+'</b><span class="sp">'+L('正常','Healthy')+'</span></div>'+
+    [['API '+L('响应','latency'),'86 ms',96],['WebSocket '+L('连接','connections'),'3,412',78],['CPU','32%',32],['Redis '+L('命中率','hit rate'),'98.6%',99]].map(function(r){
+      return '<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--t2);margin-bottom:4px"><span>'+r[0]+'</span><span class="num" style="color:#5CF5B8">'+r[1]+'</span></div>'+
+        '<div class="barwrap"><i class="l" style="width:'+r[2]+'%"></i></div></div>';
+    }).join('')+'</div>';
+
+  html += '<div class="panel"><div class="panel-h"><b>'+L('最新订单','Latest orders')+'</b><span class="sp">'+L('近 1 小时','last hour')+'</span></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('编号','Ticket')+'</th><th>'+L('用户','User')+'</th><th>'+L('赛事','Match')+'</th><th>'+L('金额','Stake')+'</th><th>'+L('状态','Status')+'</th></tr></thead><tbody>'+
+    A_ORDERS.slice(0,5).map(function(o){
+      var tag = o[6]==='待结算'?'<span class="tag y">'+L('待结算','Pending')+'</span>':'<span class="tag g">'+L('已结算','Settled')+'</span>';
+      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+o[0]+'</b></td><td>'+o[1]+'</td><td>'+o[2]+'</td><td><b style="font-family:Barlow">'+o[4]+'</b></td><td>'+tag+'</td></tr>';
+    }).join('')+'</tbody></table></div></div>';
+  return html;
+}
+function adminUsers(){
+  return '<div class="panel"><div class="panel-h"><b>'+L('用户列表','User list')+'</b><span class="sp">'+L('共 18,420 人','18,420 users')+'</span></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('用户编号','ID')+'</th><th>'+L('昵称','Nickname')+'</th><th>'+L('手机号','Phone')+'</th><th>'+L('等级','Level')+'</th><th>'+L('投注数','Bets')+'</th><th>'+L('状态','Status')+'</th><th>'+L('注册时间','Registered')+'</th><th>'+L('操作','Action')+'</th></tr></thead><tbody>'+
+    A_USERS.map(function(u){
+      var st = u[4]==='正常'?'<span class="tag g">'+L('正常','Active')+'</span>':(u[4]==='冻结'?'<span class="tag r">'+L('冻结','Frozen')+'</span>':'<span class="tag y">'+L('未激活','Inactive')+'</span>');
+      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+u[0]+'</b></td><td><b>'+u[1]+'</b></td><td>'+u[2]+'</td><td>'+u[3]+'</td><td>'+u[5]+'</td><td>'+st+'</td><td>'+u[6]+'</td>'+
+        '<td><span class="tag b">'+L('详情','Detail')+'</span></td></tr>';
+    }).join('')+'</tbody></table></div></div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('权限与登录记录','Roles & login logs')+'</b></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">'+
+    [[L('普通用户','Standard'),'17,806'],[L('VIP 用户','VIP'),'542'],[L('客服管理员','Support admin'),'6'],[L('系统管理员','System admin'),'3']].map(function(r){
+      return '<div style="padding:11px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid var(--line)"><small style="font-size:11px;color:var(--t3)">'+r[0]+'</small><b style="display:block;font-family:Barlow;font-size:19px;margin-top:3px">'+r[1]+'</b></div>';
+    }).join('')+'</div></div>';
+}
+function adminMatches(){
+  return '<div class="panel"><div class="panel-h"><b>'+L('赛事列表','Fixture list')+'</b><span class="sp">'+MATCHES.length+' '+L('场','matches')+'</span></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('编号','ID')+'</th><th>'+L('联赛','League')+'</th><th>'+L('主队','Home')+'</th><th>'+L('客队','Away')+'</th><th>'+L('比分','Score')+'</th><th>'+L('开赛','Kick-off')+'</th><th>'+L('状态','Status')+'</th></tr></thead><tbody>'+
+    MATCHES.map(function(m){
+      var st = m.st==='live'?'<span class="tag r">'+L('进行中','Live')+'</span>':(m.st==='up'?'<span class="tag">'+L('未开始','Upcoming')+'</span>':'<span class="tag g">'+L('已结束','FT')+'</span>');
+      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+m.id+'</b></td><td>'+lgName(m.lg)+'</td><td>'+tname(m.h)+'</td><td>'+tname(m.a)+'</td>'+
+        '<td><b style="font-family:Barlow">'+(m.sc?m.sc[0]+' : '+m.sc[1]:'—')+'</b></td><td>'+dayLabel(m.day)+' '+m.time+'</td><td>'+st+'</td></tr>';
+    }).join('')+'</tbody></table></div></div>';
+}
+function adminData(){
+  return '<div class="panel"><div class="panel-h"><b>'+L('球队资料','Team profiles')+'</b><span class="sp">'+
+    L('队徽自动识别 '+Object.keys(TEAM_LOGO).length+'/'+Object.keys(TEAMS).length+' 支','Crests auto-matched '+Object.keys(TEAM_LOGO).length+'/'+Object.keys(TEAMS).length)+'</span></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('球队','Team')+'</th><th>'+L('缩写','Code')+'</th><th>'+L('近期战绩','Form')+'</th><th>'+L('进球','GF')+'</th><th>'+L('失球','GA')+'</th><th>'+L('联赛排名','Rank')+'</th></tr></thead><tbody>'+
+    ['MCI','ARS','LIV','RMA','BAR','INT','BAY','PSG'].map(function(id,i){
+      return '<tr><td><div style="display:flex;align-items:center;gap:7px">'+crest(id,20)+'<b>'+tname(id)+'</b></div></td><td>'+TEAMS[id].ab+'</td>'+
+        '<td>'+formFor(id).join(' ')+'</td><td><b style="font-family:Barlow">'+(30+i)+'</b></td><td>'+(14+i)+'</td><td>'+(i+1)+'</td></tr>';
+    }).join('')+'</tbody></table></div></div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('实时比分接口','Live score feed')+'</b><span class="sp">'+L('授权数据源','Licensed provider')+'</span></div>'+
+    [['WebSocket '+L('通道','channel'),'connected','#5CF5B8'],['HTTP '+L('轮询','polling'),'3s','#8FB6FF'],[''+L('最后同步','Last sync'),L('刚刚','just now'),'#5CF5B8'],[''+L('数据延迟','Latency'),'1.2s','#FFC65C']].map(function(r){
+      return '<div class="sumrow"><span>'+r[0]+'</span><b style="color:'+r[2]+';font-family:inherit;font-size:12.5px">'+r[1]+'</b></div>';
+    }).join('')+'</div>';
+}
+function adminOdds(){
+  return '<div class="panel"><div class="panel-h"><b>'+L('赔率数据源','Odds sources')+'</b><span class="sp">'+L('3 个已授权','3 licensed')+'</span></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('数据源','Source')+'</th><th>'+L('覆盖联赛','Leagues')+'</th><th>'+L('更新频率','Refresh')+'</th><th>'+L('最后更新','Last update')+'</th><th>'+L('状态','Status')+'</th></tr></thead><tbody>'+
+    [['Feed A (主数据)','英超 · 西甲 · 意甲','5s','09:45:12','正常'],['Feed B (欧洲)','德甲 · 法甲 · 欧冠','10s','09:44:58','正常'],['Feed C (亚洲)','亚洲赛事 · 世界杯','15s','09:41:30','延迟']].map(function(r){
+      var tag = r[4]==='正常'?'<span class="tag g">'+L('正常','OK')+'</span>':'<span class="tag y">'+L('延迟','Delayed')+'</span>';
+      return '<tr><td><b>'+r[0]+'</b></td><td>'+r[1]+'</td><td>'+r[2]+'</td><td style="font-family:Barlow">'+r[3]+'</td><td>'+tag+'</td></tr>';
+    }).join('')+'</tbody></table></div></div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('赔率异常提醒','Odds alerts')+'</b></div>'+
+    [[L('皇马 vs 巴萨','RMA vs BAR'),L('主胜赔率 5 分钟内波动超过 12%','Home odds moved >12% in 5 min'),'09:41'],
+     [L('国际米兰 vs 巴黎','INT vs PSG'),L('数据源 C 未返回盘口','No line returned by Feed C'),'09:38']].map(function(r){
+      return '<div style="display:flex;gap:9px;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.07)">'+
+        '<span style="width:6px;height:6px;border-radius:50%;background:#FFB020;margin-top:6px"></span>'+
+        '<div style="min-width:0"><div style="font-size:12px;font-weight:600">'+r[0]+'</div><small style="font-size:10.5px;color:var(--t3)">'+r[1]+' · '+r[2]+'</small></div></div>';
+    }).join('')+'</div>';
+}
+function adminOrders(){
+  return '<div class="panel"><div class="panel-h"><b>'+L('订单查询','Order query')+'</b><span class="sp">'+L('今日 286 单','286 today')+'</span></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('投注编号','Ticket')+'</th><th>'+L('用户编号','User')+'</th><th>'+L('比赛','Match')+'</th><th>'+L('玩法 / 选项','Market')+'</th><th>'+L('金额','Stake')+'</th><th>'+L('时间','Time')+'</th><th>'+L('状态','Status')+'</th><th>'+L('结算结果','Settlement')+'</th></tr></thead><tbody>'+
+    A_ORDERS.map(function(o){
+      var st = o[6]==='待结算'?'<span class="tag y">'+L('待结算','Pending')+'</span>':'<span class="tag g">'+L('已结算','Settled')+'</span>';
+      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+o[0]+'</b></td><td>'+o[1]+'</td><td>'+o[2]+'</td><td>'+o[3]+'</td>'+
+        '<td><b style="font-family:Barlow">'+o[4]+'</b></td><td style="font-size:11px">'+o[5]+'</td><td>'+st+'</td><td>'+o[7]+'</td></tr>';
+    }).join('')+'</tbody></table></div></div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('异常检查','Exception checks')+'</b></div>'+
+    [['✓',L('重复提交订单','Duplicate submission'),L('无异常','None')],['✓',L('金额异常订单','Abnormal stake'),L('无异常','None')],['!',L('同一设备多账号','Multi-account device'),'2 '+L('条待核查','items')]].map(function(r){
+      return '<div class="sumrow"><span>'+r[1]+'</span><b style="font-family:inherit;font-size:12px;color:'+(r[0]==='!'?'#FFC65C':'#5CF5B8')+'">'+r[2]+'</b></div>';
+    }).join('')+'</div>';
+}
+function adminFinance(){
+  return '<div class="kpis">'+kpi(L('累计充值','Total in'),'1,286,400','<em>+4.1%</em>')+kpi(L('累计提现','Total out'),'842,600','')+
+    kpi(L('资金流水','Ledger entries'),'18,942','')+kpi(L('待结算金额','Unsettled'),'126,800','')+'</div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('资金流水','Ledger')+'</b><span class="sp">'+L('独立账本 · 审计留痕','Separate ledger · audited')+'</span></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('流水号','Entry')+'</th><th>'+L('类型','Type')+'</th><th>'+L('用户','User')+'</th><th>'+L('金额','Amount')+'</th><th>'+L('时间','Time')+'</th><th>'+L('备注','Note')+'</th></tr></thead><tbody>'+
+    [['FL20261201-8821','充值','U88204517','+5,000','09:12',L('手动充值','Manual top-up')],
+     ['FL20261201-8820','投注扣款','U88204522','-500','08:55',L('订单 TY...0181','Order TY...0181')],
+     ['FL20261201-8819','中奖派发','U88204517','+1,720','08:31',L('订单结算','Settlement')],
+     ['FL20261130-8818','提现','U88204520','-2,000','22:14',L('审核通过','Approved')]].map(function(r){
+      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+r[0]+'</b></td><td>'+r[1]+'</td><td>'+r[2]+'</td>'+
+        '<td><b style="font-family:Barlow;color:'+(r[3].indexOf('+')===0?'#5CF5B8':'#FF808C')+'">'+r[3]+'</b></td><td style="font-size:11px">'+r[4]+'</td><td>'+r[5]+'</td></tr>';
+    }).join('')+'</tbody></table></div></div>'+
+    '<div class="notice">'+L('真钱业务需使用独立资金账本、双人复核与完整审计记录；当前为演示环境。','Real-money operation requires a segregated ledger, dual approval and full audit trails.')+'</div>';
+}
+function adminService(){
+  return '<div class="kpis">'+kpi(L('待处理工单','Open tickets'),'7','')+kpi(L('今日已解决','Resolved today'),'23','')+
+    kpi(L('平均响应','Avg. response'),'2.4 min','')+kpi(L('满意度','CSAT'),'96%','')+'</div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('工单列表','Tickets')+'</b></div>'+
+    [['#SR-2041','U88204519',L('账户被冻结，申请解冻','Account frozen, request unlock'),L('高','High'),
+      L('待处理','Open')],
+     ['#SR-2040','U88204518',L('投注记录金额显示疑问','Question about stake display'),L('中','Mid'),
+      L('处理中','In progress')],
+     ['#SR-2039','U88204522',L('建议增加篮球赛事模块','Suggestion: add basketball'),L('低','Low'),
+      L('已回复','Replied')]].map(function(t){
+      return '<div style="display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-bottom:1px dashed rgba(255,255,255,.07)">'+
+        '<div style="min-width:0;flex:1"><div style="display:flex;gap:7px;align-items:center"><b style="font-family:Barlow;font-size:11px;color:#5CF5B8">'+t[0]+'</b>'+
+        '<span style="font-size:12px;font-weight:600">'+t[2]+'</span></div>'+
+        '<small style="font-size:10.5px;color:var(--t3)">'+t[1]+' · '+t[3]+' '+L('优先级','priority')+'</small></div>'+
+        '<span class="tag '+(t[4]==='待处理'?'y':(t[4]==='处理中'?'b':'g'))+'">'+t[4]+'</span></div>';
+    }).join('')+'</div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('常见问题管理','FAQ management')+'</b></div>'+
+    [L('如何查看实时比分？','How do I view live scores?'),L('虚拟积分如何使用？','How do virtual points work?'),L('如何修改登录密码？','How to change password?')].map(function(q){
+      return '<div class="mrow"><div class="tx"><b>'+q+'</b></div><div class="rt"><span class="tag">'+L('编辑','Edit')+'</span></div></div>';
+    }).join('')+'</div>';
+}
+function adminSettings(){
+  return '<div class="panel"><div class="panel-h"><b>'+L('管理员账号与权限','Admin accounts & roles')+'</b></div>'+
+    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('账号','Account')+'</th><th>'+L('角色','Role')+'</th><th>'+L('权限范围','Scope')+'</th><th>'+L('状态','Status')+'</th></tr></thead><tbody>'+
+    [['admin','超级管理员','全部模块','正常'],['ops01','运营管理员','赛事 · 赔率 · 公告','正常'],['fin01','财务管理员','财务 · 订单结算','正常'],['cs01','客服管理员','工单 · 用户反馈','正常']].map(function(r){
+      var tag = r[3]==='正常'?'<span class="tag g">'+L('正常','Active')+'</span>':'<span class="tag r">'+r[3]+'</span>';
+      return '<tr><td><b>'+r[0]+'</b></td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+tag+'</td></tr>';
+    }).join('')+'</tbody></table></div></div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('公告管理','Announcements')+'</b></div>'+
+    '<div class="field"><label>'+L('公告标题','Title')+'</label><div class="bi"><input value="'+L('欧冠小组赛数据已更新','UCL group stage data updated')+'"></div></div>'+
+    '<div class="field"><label>'+L('公告内容','Content')+'</label><div class="bi" style="height:56px;align-items:flex-start;padding-top:9px"><input value="'+L('本周赛事数据与赔率已同步，请留意比赛时间。','Fixtures and odds synced this week.')+'"></div></div>'+
+    '<button class="btn btn-p" data-act="notice">'+L('发布公告','Publish')+'</button></div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('语言与系统配置','Language & system')+'</b></div>'+
+    '<div class="sumrow"><span>'+L('默认语言','Default language')+'</span><b style="font-family:inherit;font-size:12px">简体中文 / English</b></div>'+
+    '<div class="sumrow"><span>'+L('时区','Timezone')+'</span><b style="font-family:Barlow;font-size:12px">UTC+6:30</b></div>'+
+    '<div class="sumrow"><span>'+L('数据刷新间隔','Refresh interval')+'</span><b style="font-family:Barlow;font-size:12px">30s</b></div>'+
+    '<div class="sumrow"><span>'+L('异常登录提醒','Abnormal login alert')+'</span><b style="font-family:inherit;font-size:12px;color:#5CF5B8">'+L('已开启','On')+'</b></div></div>'+
+    '<div class="panel"><div class="panel-h"><b>'+L('操作日志','Audit log')+'</b><span class="sp">'+L('近 24 小时','last 24h')+'</span></div>'+
+    [['09:42','admin',L('更新赔率数据源 C 状态','Updated odds source C')],['09:20','ops01',L('发布欧冠赛事公告','Published UCL announcement')],
+     ['08:58','fin01',L('审核提现 #FL8818','Approved withdrawal #FL8818')],['08:31','system',L('完成订单批量结算','Batch settlement completed')]].map(function(r){
+      return '<div style="display:flex;gap:10px;font-size:11.5px;padding:7px 0;border-bottom:1px dashed rgba(255,255,255,.06)">'+
+        '<span class="num" style="color:var(--t3);width:38px;flex:0 0 auto">'+r[0]+'</span>'+
+        '<span style="color:#5CF5B8;width:56px;flex:0 0 auto">'+r[1]+'</span><span style="color:var(--t2)">'+r[2]+'</span></div>';
+    }).join('')+'</div>';
+}
+
+/* ---------------- 16. 投注流程 ---------------- */
+function togglePick(mid, mk, pk){
+  var m = matchById(mid);
+  if(!m) return;
+  var mkObj = marketsFor(m)[mk];
+  var p = null;
+  mkObj.picks.forEach(function(x){ if(x.k === pk) p = x; });
+  if(!p) return;
+  var idx = -1;
+  state.slip.forEach(function(s,i){ if(s.mid===mid && s.mk===mk && s.pk===pk) idx = i; });
+  if(idx >= 0){
+    state.slip.splice(idx,1);
+    toast(L('已取消选择','Selection removed'));
+  }else{
+    state.slip = state.slip.filter(function(s){ return s.mid !== mid; });
+    if(state.slip.length >= 10){ toast(L('最多选择 10 场赛事','Up to 10 selections')); return; }
+    state.slip.push({mid:mid, mk:mk, pk:pk, od:p.od});
+    toast(L('已加入投注单','Added to bet slip'));
+  }
+  saveState(); render();
+}
+
+function summaryHtml(compact){
+  var n = state.slip.length;
+  return '<div class="sumrow"><span>'+L('投注总金额','Total stake')+'</span><b id="sumStake">'+money(state.stake)+'</b></div>'+
+    '<div class="sumrow"><span>'+L('预计奖金','Potential win')+'</span><b id="sumRet">'+money(Math.max(0, potentialReturn() - state.stake))+'</b></div>'+
+    (compact ? '' :
+    '<div class="sumrow"><span>'+L('当前投注数量','Selections')+'</span><b style="font-family:inherit;font-size:13px">'+n+' '+L('场','match(es)')+'</b></div>'+
+    '<div class="sumrow"><span>'+L('投注类型','Bet type')+'</span><b style="font-family:inherit;font-size:13px">'+ticketType()+'</b></div>')+
+    '<div class="sumrow big" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>'+L('预计返还','Est. return')+'</span><b>'+money(potentialReturn())+' <span style="font-size:11px;color:var(--t3)">'+L('积分','pts')+'</span></b></div>';
+}
+
+function openBetSheet(){
+  if(!state.slip.length){ toast(L('请先在赛事中选择玩法','Pick a market first')); return; }
+  var rows = state.slip.map(function(s,i){ return slipItemHtml(s,i); }).join('');
+  var html = '<div class="sheet"><div class="sheet-h"><b>'+L('投注单','Bet slip')+'</b>'+
+    '<span class="tag">'+state.slip.length+' '+L('场','sel.')+'</span>'+
+    '<button class="x" data-act="closeModal">✕</button></div>'+
+    '<div class="sheet-b">'+
+      '<div style="margin:-4px 0 10px">'+rows+'</div>'+
+      '<div style="font-size:11px;color:var(--t3);margin:10px 0 6px">'+L('投注金额（虚拟积分）','Stake (virtual points)')+'</div>'+
+      '<div class="amtgrid">'+[10,50,100,500,1000].map(function(a){
+        return '<button class="amt '+(state.stake===a?'on':'')+'" data-act="amt" data-v="'+a+'">'+a+'</button>';
+      }).join('')+'</div>'+
+      '<input class="amtin" id="stakeInput" type="number" min="1" value="'+state.stake+'" placeholder="'+L('自定义金额','Custom')+'">'+
+      '<div style="margin-top:12px">'+summaryHtml()+'</div>'+
+    '</div>'+
+    '<div class="sheet-f"><button class="btn btn-p btn-lg" style="width:100%" data-act="confirmSheet">'+L('确认投注','Confirm bet')+'</button>'+
+    '<div style="font-size:10px;color:var(--t3);text-align:center;margin-top:6px">'+L('模拟投注，使用虚拟积分','Simulated, virtual points only')+'</div></div></div>';
+  openModal(html);
+}
+
+function openConfirmSheet(){
+  if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
+  if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
+  if(state.stake > state.balance){ toast(L('虚拟积分不足','Not enough points')); return; }
+  var items = state.slip.map(function(s){
+    var m = matchById(s.mid), mk = marketsFor(m)[s.mk], p = null;
+    mk.picks.forEach(function(x){ if(x.k===s.pk) p = x; });
+    return '<div class="sumrow" style="border-bottom:1px dashed rgba(255,255,255,.06);padding:8px 0;align-items:flex-start">'+
+      '<span style="flex:1;color:#fff;font-size:12px">'+tname(m.h)+' vs '+tname(m.a)+
+      '<div style="font-size:10px;color:var(--t3);margin-top:2px">'+lgName(m.lg)+' · '+L(mk.cn,mk.en)+'</div></span>'+
+      '<b style="font-family:inherit;font-size:12px;color:#5CF5B8">'+(p?L(p.cn,p.en):'')+' @ '+n2(s.od)+'</b></div>';
+  }).join('');
+  var html = '<div class="sheet"><div class="sheet-h"><b>'+L('确认投注','Confirm bet')+'</b><button class="x" data-act="closeModal">✕</button></div>'+
+    '<div class="sheet-b">'+
+      '<div style="display:flex;align-items:center;gap:9px;padding:10px;border-radius:11px;background:rgba(0,200,120,.1);border:1px solid rgba(0,200,120,.28);margin-bottom:12px">'+
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00C878" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 15.5v.5"/></svg>'+
+        '<span style="font-size:11px;color:var(--t2);line-height:1.6">'+L('请核对以下比赛与投注选项，确认后将生成投注记录并扣除虚拟积分。','Please review your selections. Confirming creates a bet record and deducts virtual points.')+'</span></div>'+
+      items +
+      '<div style="margin-top:12px">'+
+        '<div class="sumrow"><span>'+L('投注总金额','Total stake')+'</span><b>'+money(state.stake)+'</b></div>'+
+        '<div class="sumrow"><span>'+L('投注类型','Bet type')+'</span><b style="font-family:inherit;font-size:13px">'+ticketType()+'</b></div>'+
+        '<div class="sumrow big" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>'+L('预计返还','Est. return')+'</span><b>'+money(potentialReturn())+'</b></div>'+
+        '<div class="sumrow"><span>'+L('确认后余额','Balance after')+'</span><b style="font-size:13px">'+money(state.balance - state.stake)+'</b></div>'+
+      '</div></div>'+
+    '<div class="sheet-f" style="display:flex;gap:8px"><button class="btn btn-o btn-lg" style="flex:1" data-act="openBet">'+L('返回修改','Back')+'</button>'+
+    '<button class="btn btn-p btn-lg" style="flex:1.4" data-act="placeBet">'+L('确认投注','Confirm')+'</button></div></div>';
+  openModal(html);
+}
+
+var _sending = false;
+function placeBet(){
+  if(_sending) return;
+  if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
+  if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
+  if(state.stake > state.balance){ toast(L('虚拟积分不足','Not enough points')); return; }
+  _sending = true;
+  var ret = potentialReturn();
+  var id = orderNo();
+  try{
+    fetch('/api/bets', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ticket:id, items:state.slip, stake:state.stake, ret:ret})});
+  }catch(e){}
+  state.balance -= state.stake;
+  state.bets.unshift({
+    id: id, uid: '88204517', items: JSON.parse(JSON.stringify(state.slip)),
+    stake: state.stake, ret: ret, time: nowStr(), status: 'pending', result: '—'
+  });
+  var stake = state.stake;
+  state.slip = [];
+  saveState(); closeModal(); render();
+  toast(L('投注成功，已生成投注记录','Bet placed successfully'));
+  setTimeout(function(){ _sending = false; }, 600);
+  openSuccessSheet(id, stake, ret);
+}
+function openSuccessSheet(id, stake, ret){
+  var html = '<div class="sheet"><div class="sheet-b" style="text-align:center;padding:24px 18px">'+
+    '<div style="width:54px;height:54px;border-radius:50%;background:rgba(0,200,120,.16);border:1px solid rgba(0,200,120,.45);display:grid;place-items:center;margin:0 auto 12px">'+
+    '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00C878" stroke-width="2"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>'+
+    '<b style="font-size:16px">'+L('投注成功','Bet placed')+'</b>'+
+    '<div style="font-size:11px;color:var(--t3);margin-top:5px">'+L('投注编号','Ticket')+'</div>'+
+    '<div class="num" style="font-family:Barlow;font-size:17px;font-weight:700;color:#5CF5B8;letter-spacing:.04em">'+id+'</div>'+
+    '<div class="sumrow" style="margin-top:12px"><span>'+L('投注金额','Stake')+'</span><b>'+money(stake)+'</b></div>'+
+    '<div class="sumrow"><span>'+L('预计返还','Est. return')+'</span><b style="color:#00C878">'+money(ret)+'</b></div>'+
+    '<div class="sumrow"><span>'+L('账户余额','Balance')+'</span><b>'+money(state.balance)+'</b></div>'+
+    '</div><div class="sheet-f" style="display:flex;gap:8px"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('继续浏览','Keep browsing')+'</button>'+
+    '<button class="btn btn-p btn-lg" style="flex:1.3" data-act="goBet">'+L('查看投注记录','View records')+'</button></div></div>';
+  openModal(html);
+}
+function orderNo(){
+  var d = new Date();
+  function p(n){ return n<10 ? '0'+n : ''+n; }
+  var seq = String(Math.floor(Math.random()*9000)+1000);
+  return 'TY' + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) + '-' + seq;
+}
+function nowStr(){
+  var d = new Date();
+  function p(n){ return n<10 ? '0'+n : ''+n; }
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+
+/* ---------------- 17. 弹层 / 提示 ---------------- */
+function openModal(html){
+  document.getElementById('modal-root').innerHTML = '<div class="overlay" data-act="closeModal">'+html+'</div>';
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(){
+  document.getElementById('modal-root').innerHTML = '';
+  document.body.style.overflow = '';
+}
+var toastTimer = null;
+function toast(msg){
+  var root = document.getElementById('toast-root');
+  root.innerHTML = '<div class="toast">'+msg+'</div>';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ root.innerHTML = ''; }, 2200);
+}
+function updateSummary(){
+  var s = document.getElementById('sumStake'), r = document.getElementById('sumRet');
+  if(s) s.textContent = money(state.stake);
+  if(r) r.textContent = money(Math.max(0, potentialReturn() - state.stake));
+}
+
+/* ---------------- 18. 渲染调度 ---------------- */
+function render(){
+  var r = state.route;
+  var app = document.getElementById('app');
+  if(r.name === 'admin'){
+    app.innerHTML = renderAdmin();
+    closeModal();
+    return;
+  }
+  var view = '';
+  if(r.name === 'detail') view = renderDetail();
+  else if(r.name === 'matches') view = renderMatches();
+  else if(r.name === 'live') view = renderLive();
+  else if(r.name === 'stats') view = renderStats();
+  else if(r.name === 'bet') view = renderBet();
+  else if(r.name === 'me') view = renderMe();
+  else if(r.name === 'login') view = renderAuth(false);
+  else if(r.name === 'register') view = renderAuth(true);
+  else view = renderHome();
+
+  app.innerHTML = renderHeader() + view + renderBottomNav() + (r.name === 'detail' ? renderDetailBar() : renderSlipBar());
+}
+
+function go(name, id){
+  state.route = {name: name, id: id || null};
+  if(name === 'detail') state.tab = 'match';
+  if(name === 'matches') state.filter = 'all';
+  var h = name + (id ? '/' + id : '');
+  if(location.hash.slice(1) !== h){ location.hash = h; }
+  window.scrollTo(0, 0);
+  render();
+}
+
+/* ---------------- 19. 事件 ---------------- */
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act]');
+  if(!el) return;
+  var act = el.getAttribute('data-act');
+
+  if(act === 'closeModal'){
+    if(!e.target.classList || !e.target.classList.contains('overlay')) return;
+    closeModal(); return;
+  }
+  if(act === 'go'){
+    e.preventDefault();
+    var to = el.getAttribute('data-to');
+    if(to === 'bet' && state.route.name !== 'bet'){ /* normal nav */ }
+    go(to); return;
+  }
+  if(act === 'goBet'){ closeModal(); go('bet'); return; }
+  if(act === 'lang'){ state.lang = state.lang === 'cn' ? 'en' : 'cn'; saveState(); render(); return; }
+  if(act === 'setLang'){ state.lang = el.getAttribute('data-v'); saveState(); render(); return; }
+  if(act === 'league'){
+    state.league = el.getAttribute('data-k');
+    if(el.getAttribute('data-nav')){ state.filter = 'all'; go('matches'); return; }
+    render();
+    return;
+  }
+  if(act === 'filter'){ state.filter = el.getAttribute('data-f'); render(); return; }
+  if(act === 'detail'){
+    e.stopPropagation();
+    go('detail', el.getAttribute('data-id')); return;
+  }
+  if(act === 'pick'){
+    e.stopPropagation();
+    togglePick(el.getAttribute('data-id'), el.getAttribute('data-mk'), el.getAttribute('data-pk'));
+    return;
+  }
+  if(act === 'tab'){ state.tab = el.getAttribute('data-t'); render();
+    var tabs = document.querySelector('.tabs');
+    if(tabs){ var pane = document.querySelector('.tabpane'); if(pane){ window.scrollTo(0, tabs.offsetTop - 120); } }
+    return;
+  }
+  if(act === 'amt'){
+    state.stake = +el.getAttribute('data-v');
+    saveState();
+    var input = document.getElementById('stakeInput');
+    if(input) input.value = state.stake;
+    Array.prototype.forEach.call(document.querySelectorAll('.amt'), function(b){ b.classList.remove('on'); });
+    el.classList.add('on');
+    document.querySelectorAll('.slipbar .amt').forEach(function(b){
+      if(+b.getAttribute('data-v') === state.stake){ b.style.background = 'rgba(0,200,120,.16)'; b.style.borderColor = 'rgba(0,200,120,.5)'; b.style.color = '#5CF5B8'; }
+      else{ b.style.background = ''; b.style.borderColor = ''; b.style.color = ''; }
+    });
+    updateSummary();
+    return;
+  }
+  if(act === 'removeSlip'){
+    state.slip.splice(+el.getAttribute('data-i'), 1);
+    saveState();
+    var sheetOpen = !!document.getElementById('modal-root').innerHTML;
+    render();
+    if(sheetOpen){
+      if(state.slip.length) openBetSheet();
+      else { closeModal(); toast(L('投注单已清空','Bet slip is now empty')); }
+    }
+    updateSummary(); return;
+  }
+  if(act === 'clearSlip'){ state.slip = []; saveState(); render(); toast(L('已清空投注单','Bet slip cleared')); return; }
+  if(act === 'openBet'){ openBetSheet(); return; }
+  if(act === 'confirmSheet'){ openConfirmSheet(); return; }
+  if(act === 'placeBet'){ placeBet(); return; }
+  if(act === 'toastPick'){ toast(L('请先选择比赛玩法','Select a market first')); return; }
+  if(act === 'authMode'){ state.authMode = el.getAttribute('data-v'); render(); return; }
+  if(act === 'remember'){ state.remember = !state.remember; render(); return; }
+  if(act === 'sendCode'){ toast(L('验证码已发送（演示）','Code sent (demo)')); return; }
+  if(act === 'submitAuth'){
+    var acct = document.getElementById('fAcct'), pwd = document.getElementById('fPwd');
+    if(acct && !acct.value){ toast(L('请输入账号','Enter your account')); return; }
+    if(pwd && !pwd.value){ toast(L('请输入密码','Enter your password')); return; }
+    state.user.loggedIn = true;
+    state.user.name = (acct && acct.value) ? (state.authMode === 'email' ? acct.value.split('@')[0] : L('体育玩家','Sports Fan')) : L('体育玩家','Sports Fan');
+    saveState();
+    go('me');
+    toast(L('登录成功（演示）','Signed in (demo)'));
+    return;
+  }
+  if(act === 'logout'){
+    state.user.loggedIn = false; saveState(); render();
+    toast(L('已退出登录','Signed out')); return;
+  }
+  if(act === 'adminLogin'){
+    var au = document.getElementById('fAdminUser'), ap = document.getElementById('fAdminPwd');
+    var auv = au ? au.value.trim() : '', apv = ap ? ap.value : '';
+    if(!auv || !apv){ toast(L('请输入账号和密码','Enter account and password')); return; }
+    if(auv === ADMIN_ACCOUNT.user && apv === ADMIN_ACCOUNT.pass){
+      try{ sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); }catch(e){}
+      state.admin = 'overview'; render(); window.scrollTo(0,0);
+      toast(L('后台登录成功','Signed in to admin'));
+    } else {
+      toast(L('账号或密码不正确','Incorrect account or password'));
+    }
+    return;
+  }
+  if(act === 'adminLogout'){
+    try{ sessionStorage.removeItem(ADMIN_SESSION_KEY); }catch(e){}
+    render(); window.scrollTo(0,0);
+    toast(L('已退出管理后台','Signed out of admin')); return;
+  }
+  if(act === 'adminNav'){ state.admin = el.getAttribute('data-k'); render(); window.scrollTo(0,0); return; }
+  if(act === 'notice'){ toast(L('演示版本暂未接入该功能','This feature is not available in the demo')); return; }
+  if(act === 'follow'){ toast(L('已更新关注（演示）','Following updated (demo)')); return; }
+  if(act === 'noop'){ return; }
+});
+
+document.addEventListener('input', function(e){
+  if(e.target && e.target.id === 'stakeInput'){
+    var v = Math.floor(+e.target.value || 0);
+    state.stake = v < 0 ? 0 : v;
+    updateSummary();
+  }
+});
+
+/* 后台登录页支持回车提交 */
+document.addEventListener('keydown', function(e){
+  if(e.key !== 'Enter') return;
+  if(state.route.name !== 'admin' || adminAuthed()) return;
+  var btn = document.querySelector('[data-act="adminLogin"]');
+  if(btn){ e.preventDefault(); btn.click(); }
+});
+
+window.addEventListener('hashchange', function(){
+  var raw = location.hash.slice(1) || 'home';
+  var parts = raw.split('/');
+  if(state.route.name !== parts[0] || (state.route.id || null) !== (parts[1] || null)){
+    state.route = {name: parts[0], id: parts[1] || null};
+    if(parts[0] === 'detail') state.tab = 'match';
+    render();
+  }
+});
+
+/* 比赛分钟推进（演示）——只更新分钟文本，避免整页重绘 */
+setInterval(function(){
+  MATCHES.forEach(function(m){ if(m.st === 'live'){ m.min = Math.min(90, (m.min || 0) + 1); } });
+  document.querySelectorAll('[data-min-for]').forEach(function(el){
+    var m = matchById(el.getAttribute('data-min-for'));
+    if(m && m.st === 'live') el.textContent = liveMin(m) + "'";
+  });
+}, 30000);
+
+/* ---------------- 20. 启动 ---------------- */
+loadState();
+(function seedBets(){
+  if(state.bets && state.bets.length) return;
+  state.bets = [
+    {id:'TY20261130-0178', uid:'88204517', items:[{mid:'m08', mk:'1x2', pk:'h', od:2.10}], stake:800, ret:1680, time:'2026-11-30 21:05', status:'pending', result:'—'},
+    {id:'TY20261130-0177', uid:'88204517', items:[{mid:'m10', mk:'goals', pk:'g5', od:6.6}], stake:300, ret:1980, time:'2026-11-30 20:48', status:'lost', result:'0'},
+    {id:'TY20261129-0170', uid:'88204517', items:[{mid:'m03', mk:'1x2', pk:'a', od:2.55}], stake:100, ret:255, time:'2026-11-29 18:20', status:'won', result:'+255'}
+  ];
+  saveState();
+})();
+function bootRoute(){
+  var raw = (location.hash || '#home').slice(1);
+  var parts = raw.split('/');
+  var known = ['home','matches','live','stats','bet','me','login','register','detail','admin'];
+  var name = known.indexOf(parts[0]) >= 0 ? parts[0] : 'home';
+  state.route = {name: name, id: parts[1] || null};
+  if(name === 'detail' && !matchById(state.route.id)) state.route = {name:'home', id:null};
+  render();
+}
+bootData();
+</script>
+</body>
+</html>
