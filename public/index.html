@@ -1563,7 +1563,7 @@ function renderMe(){
     '<div class="avatar">'+(u.loggedIn ? (u.name || u.username).slice(0,1) : '?')+'</div>'+
     '<div class="info"><b>'+(u.loggedIn ? (u.name || u.username) : L('未登录','Guest'))+
       (u.loggedIn ? '<span class="lvl">'+u.level+'</span>' : '')+'</b>'+
-      '<small>'+(u.loggedIn ? (L('账号','Account')+' '+u.username+' · '+L('编号','ID')+' '+u.uid) : L('登录后查看账户信息','Sign in to view your account'))+'</small></div>'+
+      '<small>'+(u.loggedIn ? (L('手机号','Phone')+' '+u.username+' · '+L('编号','ID')+' '+u.uid) : L('登录后查看账户信息','Sign in to view your account'))+'</small></div>'+
     (u.loggedIn ? '<button class="btn btn-o" style="margin-left:auto" data-act="logout">'+L('退出','Sign out')+'</button>'
       : '<button class="btn btn-p" style="margin-left:auto" data-act="go" data-to="login">'+L('登录 / 注册','Sign in')+'</button>')+
     '</div>'+
@@ -1695,9 +1695,9 @@ function renderAuth(isReg){
       '<button class="'+(isReg?'':'on')+'" data-act="go" data-to="login">'+L('登录','Sign in')+'</button>'+
       '<button class="'+(isReg?'on':'')+'" data-act="go" data-to="register">'+L('注册','Sign up')+'</button>'+
     '</div>'+
-    '<div class="field"><label>'+L('登录账号','Account')+'</label>'+
-    '<div class="bi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.4 3.5-5 7-5s6.2 1.6 7 5"/></svg>'+
-    '<input id="fAcct" autocomplete="username" placeholder="'+L('4-20 位字母 / 数字 / 下划线','4-20 letters, digits or _')+'"></div></div>'+
+    '<div class="field"><label>'+L('手机号','Phone number')+'</label>'+
+    '<div class="bi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><rect x="6.5" y="2.5" width="11" height="19" rx="2.4"/><path d="M10.5 5.5h3"/></svg>'+
+    '<input id="fAcct" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="'+L('09 开头，例如 0912345678','Start with 09, e.g. 0912345678')+'"></div></div>'+
     (isReg ? '<div class="field"><label>'+L('昵称（选填）','Nickname (optional)')+'</label>'+
       '<div class="bi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><path d="M4 20c1-3.6 4-5.4 8-5.4s7 1.8 8 5.4"/><circle cx="12" cy="7" r="3.4"/></svg>'+
       '<input id="fNick" placeholder="'+L('显示在账户页的名字','Shown on your account')+'"></div></div>' : '')+
@@ -2012,10 +2012,10 @@ document.addEventListener('click', function(e){
     var pwd2 = document.getElementById('fPwd2'), nick = document.getElementById('fNick');
     var errBox = document.getElementById('authErr');
     function fail(msg){ if(errBox) errBox.textContent = msg; else toast(msg); }
-    var a = acct ? acct.value.trim() : '', p = pwd ? pwd.value : '';
-    if(!a || !p){ fail(L('请输入账号和密码','Enter account and password')); return; }
+    var a = acct ? acct.value.replace(/\s/g,'') : '', p = pwd ? pwd.value : '';
+    if(!a || !p){ fail(L('请输入手机号和密码','Enter phone number and password')); return; }
+    if(!/^09\d{7,9}$/.test(a)){ fail(L('手机号格式不正确，请输入 09 开头的号码','Phone must start with 09, 9-11 digits')); return; }
     if(isReg){
-      if(!/^[A-Za-z0-9_]{4,20}$/.test(a)){ fail(L('账号需为 4-20 位字母、数字或下划线','Account: 4-20 letters, digits or _')); return; }
       if(p.length < 6){ fail(L('密码至少 6 位','Password needs 6+ characters')); return; }
       if(pwd2 && pwd2.value !== p){ fail(L('两次输入的密码不一致','Passwords do not match')); return; }
     }

@@ -235,13 +235,18 @@ app.get('/api/bootstrap', async (req, res, next) => {
 /* ---------------- 玩家账号接口 ---------------- */
 function validUsername(v) { return /^[A-Za-z0-9_]{4,20}$/.test(String(v || '')); }
 
+/* 前台账号统一为手机号：09 开头，共 9-11 位数字 */
+function normPhone(v) { return String(v || '').replace(/[\s\-()]/g, ''); }
+function validPhone(v) { return /^09\d{7,9}$/.test(normPhone(v)); }
+
 app.post('/api/auth/register', async (req, res, next) => {
   try {
     const { username, password, nickname } = req.body || {};
-    if (!validUsername(username)) return res.status(400).json({ error: '账号需为 4-20 位字母、数字或下划线' });
+    if (!validPhone(username)) return res.status(400).json({ error: '手机号格式不正确，请输入 09 开头的号码' });
     if (String(password || '').length < 6) return res.status(400).json({ error: '密码至少 6 位' });
-    const exists = await pool.query('select 1 from users where lower(username) = lower($1)', [username]);
-    if (exists.rowCount) return res.status(400).json({ error: '该账号已被注册' });
+    const phone = normPhone(username);
+    const exists = await pool.query('select 1 from users where lower(username) = lower($1)', [phone]);
+    if (exists.rowCount) return res.status(400).json({ error: '该手机号已注册，请直接登录' });
     let uid;
     for (let i = 0; i < 5; i++) {
       const candidate = 'U' + String(Math.floor(Math.random() * 900000000) + 100000000);
@@ -249,28 +254,29 @@ app.post('/api/auth/register', async (req, res, next) => {
       if (!hit.rowCount) { uid = candidate; break; }
     }
     if (!uid) return res.status(500).json({ error: '用户编号分配失败，请重试' });
-    const name = String(nickname || '').trim().slice(0, 40) || username;
+    const name = String(nickname || '').trim().slice(0, 40) || phone;
     await pool.query(
-      `insert into users(uid,name,username,pass_hash,balance,status,last_seen)
-       values($1,$2,$3,$4,$5,'active',now())`,
-      [uid, name, username, hashPassword(password), START_BALANCE]
+      `insert into users(uid,name,phone,username,pass_hash,balance,status,last_seen)
+       values($1,$2,$3,$4,$5,$6,'active',now())`,
+      [uid, name, phone, phone, hashPassword(password), START_BALANCE]
     );
     await writeLedger(uid, 'recharge', START_BALANCE, START_BALANCE, null, '新用户注册赠送积分');
     res.setHeader('Set-Cookie', playerCookie(uid));
-    res.json({ ok: true, user: { uid, username, name, balance: START_BALANCE, status: 'active' } });
+    res.json({ ok: true, user: { uid, username: phone, name, balance: START_BALANCE, status: 'active' } });
   } catch (e) { next(e); }
 });
 
 app.post('/api/auth/login', async (req, res, next) => {
   try {
     const { username, password } = req.body || {};
-    if (!username || !password) return res.status(400).json({ error: '请输入账号和密码' });
+    if (!username || !password) return res.status(400).json({ error: '请输入手机号和密码' });
+    const account = validPhone(username) ? normPhone(username) : String(username).trim();
     const { rows } = await pool.query(
       'select uid, username, name, balance, status, pass_hash from users where lower(username) = lower($1)',
-      [String(username).trim()]
+      [account]
     );
     if (!rows.length || !verifyPassword(password, rows[0].pass_hash)) {
-      return res.status(401).json({ error: '账号或密码不正确' });
+      return res.status(401).json({ error: '手机号或密码不正确' });
     }
     const u = rows[0];
     await pool.query('update users set last_seen = now() where uid = $1', [u.uid]);
