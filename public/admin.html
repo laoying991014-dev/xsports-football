@@ -165,6 +165,23 @@ function lgName(k){
   var f = LEAGUES.filter(function(l){ return l[0] === k; })[0];
   return f ? f[1] : k;
 }
+var MKLABEL = {'1x2':'胜平负','ah':'亚洲让球','ou':'全场大小球','htft':'半全场','goals':'总进球数','score':'比分'};
+function teamCn(id){
+  var t = state.teams.filter(function(x){ return x.id === id; })[0];
+  return t ? t.cn : (id || '');
+}
+function matchOf(id){ return state.matches.filter(function(x){ return x.id === id; })[0]; }
+function pickLabel(mk, pk, m){
+  var o = (m && m.o) || {};
+  if(mk === '1x2') return pk === 'h' ? '主胜' : (pk === 'd' ? '平局' : '客胜');
+  if(mk === 'ah') return pk === 'h'
+    ? teamCn(m ? m.h : '') + ' ' + (o.ahl || '')
+    : teamCn(m ? m.a : '') + ' +' + String(o.ahl || '').replace('-', '');
+  if(mk === 'ou') return (pk === 'over' ? '大球 ' : '小球 ') + (o.oul || '');
+  if(mk === 'htft') return ({hh:'胜胜',hd:'胜平',ha:'胜负',dh:'平胜',dd:'平平',da:'平负',ah:'负胜',ad:'负平',aa:'负负'})[pk] || pk;
+  if(mk === 'goals') return pk === 'gx' ? '其它' : (String(pk).replace('g', '') + ' 球');
+  return String(pk || '');
+}
 
 function matchesView(){
   var rows = state.matches.map(function(m){
@@ -193,20 +210,33 @@ function matchesView(){
     '<tbody>' + rows + '</tbody></table></div></div>';
 }
 
+function userCell(name, phone, uid){
+  if(!name && !phone) return '<span class="muted">' + esc(uid || '访客') + '</span>';
+  return '<b style="font-weight:600">' + esc(name || '—') + '</b>' +
+    '<div class="muted" style="font-size:11px;line-height:1.5">' + esc(phone || '无手机号') + ' · ' + esc(uid || '') + '</div>';
+}
+function statusLabel(s){
+  return ({pending:'待结算',won:'已中奖',lost:'未中奖',void:'已取消'})[s] || s;
+}
 function betsView(){
   if(!state.bets.length) return '<div class="card"><div class="card-hd"><b>投注记录</b></div><div style="padding:26px;color:var(--t3);font-size:12.5px">暂无投注记录</div></div>';
   var rows = state.bets.map(function(b){
-    var items = (b.items || []).map(function(i){ return esc(i.mid || '') + ' · ' + esc(i.pk || ''); }).join('，');
-    return '<tr><td>' + esc(b.ticket) + '</td><td class="muted">' + esc(b.client || '访客') + '</td><td>' + items + '</td>' +
+    var n = (b.items || []).length;
+    var head = (b.items || [])[0] || {};
+    var m = matchOf(head.mid);
+    var items = '<div>' + (m ? esc(teamCn(m.h) + ' vs ' + teamCn(m.a)) : '<span class="muted">赛事已下架 ' + esc(head.mid || '') + '</span>') + '</div>' +
+      '<div class="muted" style="font-size:11px">' + esc(MKLABEL[head.mk] || head.mk || '') + ' · ' + esc(pickLabel(head.mk, head.pk, m)) + (n > 1 ? ' 等 ' + n + ' 注' : '') + '</div>';
+    return '<tr><td style="font-family:Barlow;font-size:12px">' + esc(b.ticket) + '</td>' +
+      '<td>' + userCell(b.name, b.phone, b.client) + '</td><td>' + items + '</td>' +
       '<td>' + fmt(b.stake) + '</td><td>' + fmt(b.ret) + '</td>' +
-      '<td><span class="tag tag-' + esc(b.status) + '">' + esc(b.status) + '</span></td>' +
+      '<td><span class="tag tag-' + esc(b.status) + '">' + esc(statusLabel(b.status)) + '</span></td>' +
       '<td class="muted">' + esc(dt(b.createdAt)) + '</td>' +
       '<td><select data-bet="' + b.id + '" style="width:86px">' +
         opt('pending','待结算',b.status) + opt('won','已中奖',b.status) + opt('lost','未中',b.status) + opt('void','已取消',b.status) +
-      '</select></td></tr>';
+      '</select> <button class="btn btn-o btn-s" data-bdet="' + b.id + '">详情</button></td></tr>';
   }).join('');
   return '<div class="card"><div class="card-hd"><b>投注记录</b><div class="sp"></div><span class="muted" style="font-size:11.5px">最新 ' + state.bets.length + ' 条</span></div>' +
-    '<div style="max-height:56vh;overflow:auto"><table><thead><tr><th>投注编号</th><th>用户</th><th>选项</th><th>金额</th><th>预计返还</th><th>状态</th><th>时间</th><th>改状态（中奖自动派奖）</th></tr></thead>' +
+    '<div style="max-height:56vh;overflow:auto"><table><thead><tr><th>投注编号</th><th>用户（手机 / 编号）</th><th>投注选项</th><th>金额</th><th>预计返还</th><th>状态</th><th>时间</th><th>改状态 / 详情</th></tr></thead>' +
     '<tbody>' + rows + '</tbody></table></div></div>';
 }
 
@@ -241,7 +271,7 @@ function ledgerView(){
   var rows = state.ledger.map(function(r){
     var sign = r.amount >= 0 ? 'pos' : 'neg';
     return '<tr><td class="muted">' + esc(dt(r.createdAt)) + '</td>' +
-      '<td>' + esc(r.uid || '—') + '</td>' +
+      '<td>' + userCell(r.name, r.phone, r.uid) + '</td>' +
       '<td>' + esc(kindLabel(r.kind)) + '</td>' +
       '<td class="' + sign + '">' + (r.amount >= 0 ? '+' : '') + fmt(r.amount) + '</td>' +
       '<td>' + (r.balance === null ? '—' : fmt(r.balance)) + '</td>' +
@@ -261,7 +291,7 @@ function ledgerView(){
       '<span class="hint">每笔投注扣款、中奖派奖、退单返还、后台充值都会自动记入流水</span></div>' +
     '<div class="card"><div class="card-hd"><b>账单流水</b><div class="sp"></div>' +
     '<span class="muted" style="font-size:11.5px">共 ' + fmt(s.total) + ' 条，显示最新 ' + state.ledger.length + ' 条</span></div>' +
-    '<div style="max-height:52vh;overflow:auto"><table><thead><tr><th>时间</th><th>用户</th><th>类型</th><th>金额</th><th>记账后余额</th><th>关联单号</th><th>备注</th></tr></thead>' +
+    '<div style="max-height:52vh;overflow:auto"><table><thead><tr><th>时间</th><th>用户（手机 / 编号）</th><th>类型</th><th>金额</th><th>记账后余额</th><th>关联单号</th><th>备注</th></tr></thead>' +
     '<tbody>' + (rows || '<tr><td colspan="7" class="muted" style="padding:22px">暂无流水</td></tr>') + '</tbody></table></div></div>';
 }
 
@@ -353,6 +383,39 @@ function openAddModal(){
       .then(function(){ closeModal(); loadMatches().then(function(){ loadStats(); }); })
       .catch(function(err){ document.getElementById('nErr').textContent = err.message; });
   };
+}
+
+/* ---------- 投注订单详情 ---------- */
+function openBetDetail(b){
+  var n = (b.items || []).length;
+  function cell(k, v){ return '<div><div class="muted" style="font-size:11px;margin-bottom:2px">' + k + '</div><div style="font-weight:600">' + v + '</div></div>'; }
+  var legs = (b.items || []).map(function(it, i){
+    var m = matchOf(it.mid);
+    return '<tr><td class="muted">' + (i + 1) + '</td>' +
+      '<td>' + (m ? esc(teamCn(m.h) + ' vs ' + teamCn(m.a)) : '<span class="muted">赛事已下架 ' + esc(it.mid || '') + '</span>') + '</td>' +
+      '<td>' + esc(MKLABEL[it.mk] || it.mk || '') + '</td>' +
+      '<td>' + esc(pickLabel(it.mk, it.pk, m)) + '</td>' +
+      '<td style="font-family:Barlow">' + esc(it.od) + '</td></tr>';
+  }).join('');
+  var html = '<div class="overlay" data-close><div class="modal" style="max-width:600px" onclick="event.stopPropagation()">' +
+    '<div class="modal-hd"><b>投注订单详情</b><div class="sp"></div><button class="btn btn-o btn-s" data-closebtn>关闭</button></div>' +
+    '<div class="modal-bd">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;font-size:12.5px;margin-bottom:14px">' +
+        cell('投注编号', esc(b.ticket)) +
+        cell('订单状态', '<span class="tag tag-' + esc(b.status) + '">' + esc(statusLabel(b.status)) + '</span>') +
+        cell('用户', esc((b.name || '—') + (b.phone ? ' · ' + b.phone : '') + (b.client ? '（' + b.client + '）' : ''))) +
+        cell('下单时间', esc(dt(b.createdAt))) +
+        cell('投注金额', fmt(b.stake)) +
+        cell('预计返还', fmt(b.ret)) +
+        cell('投注类型', n > 1 ? (n + ' 串 1（串关）') : '单关') +
+        cell('注数', n + ' 注') +
+      '</div>' +
+      '<div style="max-height:38vh;overflow:auto"><table><thead><tr><th>#</th><th>比赛</th><th>玩法</th><th>选项</th><th>赔率</th></tr></thead><tbody>' +
+        (legs || '<tr><td colspan="5" class="muted" style="padding:18px">无明细</td></tr>') + '</tbody></table></div>' +
+    '</div>' +
+    '<div class="modal-ft"><button class="btn btn-o" data-closebtn>关闭</button></div></div></div>';
+  document.getElementById('modal-root').innerHTML = html;
+  bindOverlay();
 }
 
 /* ---------- 赔率设置弹窗 ---------- */
@@ -583,6 +646,14 @@ function bind(){
     sel.onchange = function(){
       api('/api/admin/bets/' + sel.getAttribute('data-bet'), {method:'PATCH', body: JSON.stringify({status: sel.value})})
         .then(function(){ loadBets(); loadLedger(); loadStats(); });
+    };
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bdet]'), function(btn){
+    btn.onclick = function(){
+      var id = btn.getAttribute('data-bdet');
+      var b = state.bets.filter(function(x){ return String(x.id) === String(id); })[0];
+      if(b) openBetDetail(b);
     };
   });
 

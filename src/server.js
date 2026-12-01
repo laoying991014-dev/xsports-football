@@ -521,10 +521,15 @@ app.delete('/api/admin/matches/:id', requireAdmin, async (req, res, next) => {
 app.get('/api/admin/bets', requireAdmin, async (req, res, next) => {
   try {
     const limit = Math.min(200, Number(req.query.limit) || 30);
-    const { rows } = await pool.query('select * from bets order by id desc limit $1', [limit]);
+    const { rows } = await pool.query(
+      `select b.*, coalesce(u.name,'') as uname, coalesce(u.phone,'') as uphone
+       from bets b left join users u on u.uid = b.client
+       order by b.id desc limit $1`,
+      [limit]
+    );
     res.json(rows.map((b) => ({
       id: b.id, ticket: b.ticket, client: b.client, items: b.items, stake: Number(b.stake), ret: Number(b.ret),
-      status: b.status, createdAt: b.created_at,
+      status: b.status, createdAt: b.created_at, name: b.uname || '', phone: b.uphone || '',
     })));
   } catch (e) { next(e); }
 });
@@ -671,9 +676,11 @@ app.get('/api/admin/ledger', requireAdmin, async (req, res, next) => {
     const kind = String(req.query.kind || '').trim();
     const [items, sum] = await Promise.all([
       pool.query(
-        `select id, uid, kind, amount, balance, ref, remark, created_at from ledger
-         where ($1 = '' or uid = $1) and ($2 = '' or kind = $2)
-         order by id desc limit $3`,
+        `select l.id, l.uid, l.kind, l.amount, l.balance, l.ref, l.remark, l.created_at,
+                coalesce(u.name,'') as name, coalesce(u.phone,'') as phone
+         from ledger l left join users u on u.uid = l.uid
+         where ($1 = '' or l.uid = $1) and ($2 = '' or l.kind = $2)
+         order by l.id desc limit $3`,
         [uid, kind, limit]
       ),
       pool.query(
@@ -691,7 +698,7 @@ app.get('/api/admin/ledger', requireAdmin, async (req, res, next) => {
     const s = sum.rows[0];
     res.json({
       items: items.rows.map((r) => ({
-        id: r.id, uid: r.uid || '', kind: r.kind, amount: Number(r.amount),
+        id: r.id, uid: r.uid || '', name: r.name || '', phone: r.phone || '', kind: r.kind, amount: Number(r.amount),
         balance: r.balance === null ? null : Number(r.balance),
         ref: r.ref || '', remark: r.remark || '', createdAt: r.created_at,
       })),
