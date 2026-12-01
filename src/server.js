@@ -156,7 +156,10 @@ async function ensureSchema() {
   ]);
 
   const { rows } = await pool.query('select count(*)::int as n from teams');
-  if (rows[0].n > 0) return;
+  if (rows[0].n > 0) {
+    await ensureRosters();
+    return;
+  }
   const client = await pool.connect();
   try {
     await client.query('begin');
@@ -180,6 +183,39 @@ async function ensureSchema() {
     }
     await client.query('commit');
     console.log('[seed] database initialised');
+  } catch (e) {
+    await client.query('rollback');
+    throw e;
+  } finally {
+    client.release();
+  }
+  await ensureRosters();
+}
+
+/* 全联赛球队库：每个联赛的球队全部入库，并记录所属联赛（一支球队可属多联赛，如英超+欧冠） */
+const ROSTER_VERSION = 'v1';
+async function ensureRosters() {
+  await pool.query('alter table teams add column if not exists lgs text[]');
+  const cur = await pool.query("select value from settings where key = 'teams_full'");
+  if (cur.rows.length && cur.rows[0].value && cur.rows[0].value.v === ROSTER_VERSION) return;
+  const list = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'teams-full.json'), 'utf8'));
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    for (const t of list) {
+      await client.query(
+        `insert into teams(id,cn,en,ab,c1,c2,logo,lgs) values($1,$2,$3,$4,$5,$6,'',$7)
+         on conflict (id) do update set cn=excluded.cn, en=excluded.en, ab=excluded.ab,
+           c1=excluded.c1, c2=excluded.c2, lgs=excluded.lgs`,
+        [t.id, t.cn, t.en, t.ab, t.c1, t.c2, t.lg]
+      );
+    }
+    await client.query('commit');
+    await pool.query(
+      "insert into settings(key,value) values('teams_full',$1) on conflict (key) do update set value=excluded.value",
+      [{ v: ROSTER_VERSION, count: list.length }]
+    );
+    console.log('[seed] rosters loaded:', list.length);
   } catch (e) {
     await client.query('rollback');
     throw e;
@@ -450,7 +486,9 @@ app.patch('/api/admin/matches/:id', requireAdmin, async (req, res, next) => {
 
 app.get('/api/admin/teams', requireAdmin, async (req, res, next) => {
   try {
-    const { rows } = await pool.query('select id, cn, en, ab from teams order by cn');
+    const { rows } = await pool.query(
+      'select id, cn, en, ab, c1, c2, coalesce(lgs, array[]::text[]) as lgs from teams order by cn'
+    );
     res.json(rows);
   } catch (e) { next(e); }
 });

@@ -154,8 +154,16 @@ function tabs(){
 }
 
 function opt(v, label, cur){ return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + label + '</option>'; }
-function teamOptions(cur){
-  return state.teams.map(function(t){ return opt(t.id, t.cn + '（' + t.ab + '）', cur); }).join('');
+function teamsOf(lg){
+  var list = state.teams.filter(function(t){ return lg && (t.lgs || []).indexOf(lg) >= 0; });
+  return list.length ? list : state.teams;
+}
+function teamOptions(lg, cur){
+  return teamsOf(lg).map(function(t){ return opt(t.id, t.cn + '（' + t.ab + '）', cur); }).join('');
+}
+function lgName(k){
+  var f = LEAGUES.filter(function(l){ return l[0] === k; })[0];
+  return f ? f[1] : k;
 }
 
 function matchesView(){
@@ -285,8 +293,9 @@ function openAddModal(){
     '<div class="modal-bd">' +
       '<div class="row2"><div class="field"><label>比赛编号</label><input id="nId" value="' + id + '"></div>' +
       '<div class="field"><label>联赛</label><select id="nLg">' + LEAGUES.map(function(l){ return opt(l[0], l[1], 'EPL'); }).join('') + '</select></div></div>' +
-      '<div class="row2"><div class="field"><label>主队</label><select id="nH">' + teamOptions('MCI') + '</select></div>' +
-      '<div class="field"><label>客队</label><select id="nA">' + teamOptions('ARS') + '</select></div></div>' +
+      '<div class="row2"><div class="field"><label>主队</label><select id="nH">' + teamOptions('EPL', 'MCI') + '</select></div>' +
+      '<div class="field"><label>客队</label><select id="nA">' + teamOptions('EPL', 'ARS') + '</select></div></div>' +
+      '<div class="hint" id="nTeamHint" style="margin:-2px 0 10px"></div>' +
       '<div class="row3"><div class="field"><label>比赛日</label><select id="nDay">' + DAYS.map(function(d){ return opt(d[0], d[1], 'today'); }).join('') + '</select></div>' +
       '<div class="field"><label>开赛时间</label><input id="nTime" value="20:00" placeholder="20:00"></div>' +
       '<div class="field"><label>主裁</label><input id="nRef" placeholder="M. Oliver"></div></div>' +
@@ -302,6 +311,21 @@ function openAddModal(){
     '<button class="btn btn-p" id="nSubmit">创建并上线</button></div></div></div>';
   document.getElementById('modal-root').innerHTML = html;
   bindOverlay();
+  var nLg = document.getElementById('nLg');
+  function syncTeams(){
+    var lg = nLg.value;
+    var ts = teamsOf(lg);
+    var h = document.getElementById('nH'), a = document.getElementById('nA');
+    var inLg = function(v){ return ts.some(function(t){ return t.id === v; }); };
+    var baseH = inLg(h.value) ? h.value : (ts[0] && ts[0].id);
+    var baseA = inLg(a.value) && a.value !== baseH ? a.value : ((ts[1] && ts[1].id) || baseH);
+    h.innerHTML = ts.map(function(t){ return opt(t.id, t.cn + '（' + t.ab + '）', baseH); }).join('');
+    a.innerHTML = ts.map(function(t){ return opt(t.id, t.cn + '（' + t.ab + '）', baseA); }).join('');
+    document.getElementById('nTeamHint').textContent =
+      lgName(lg) + ' 共 ' + ts.length + ' 支球队可选 · 先选联赛，再选该联赛球队';
+  }
+  nLg.onchange = syncTeams;
+  syncTeams();
   document.getElementById('nSubmit').onclick = function(){
     var payload = {
       id: document.getElementById('nId').value.trim(),
