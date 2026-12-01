@@ -678,7 +678,13 @@ app.get('/api/admin/ledger/:uid', requireAdmin, async (req, res, next) => {
 
 /* ---------------- 静态资源 ---------------- */
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
-app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h', extensions: ['html'] }));
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  maxAge: '1h',
+  extensions: ['html'],
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  },
+}));
 
 app.use((err, req, res, next) => {
   console.error('[error]', err);
