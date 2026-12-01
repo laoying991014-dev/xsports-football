@@ -347,6 +347,10 @@ input.amtin:focus{border-color:rgba(0,200,120,.5)}
 .qi{display:flex;flex-direction:column;align-items:center;gap:7px;padding:13px 6px;border-radius:13px;
   background:var(--card);border:1px solid var(--line);font-size:11px;color:var(--t2);transition:.15s}
 .qi:hover{border-color:rgba(0,200,120,.3);color:#fff}
+.qi:active{transform:scale(.965);background:rgba(0,200,120,.10);color:#fff}
+.mrow{cursor:pointer;transition:.15s}
+.mrow:active{background:rgba(255,255,255,.04)}
+.sheet-h .x:active{background:rgba(0,200,120,.2);color:#fff}
 .qi .ic{width:32px;height:32px;border-radius:10px;background:rgba(0,200,120,.12);display:grid;place-items:center;color:var(--green)}
 .mrow{display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px}
 .mrow:last-child{border-bottom:0}
@@ -1634,8 +1638,9 @@ function openLedgerSheet(){
     return '<div class="sumrow"><span>'+ledgerKindLabel(r.kind)+'<br><small style="color:var(--t3);font-size:9.5px">'+fmtStamp(r.createdAt)+(r.ref?' · '+r.ref:'')+'</small></span>'+
       '<b style="color:'+(r.amount>=0?'#5CF5B8':'#FF808C')+'">'+(r.amount>=0?'+':'')+money(r.amount)+'</b></div>';
   }).join('') : '<div style="color:var(--t3);font-size:12px;padding:10px 0">'+L('暂无账单记录','No ledger entries yet')+'</div>';
-  var html = '<div class="sheet"><div class="sheet-b"><b style="font-size:15px">'+L('账单明细','Ledger')+'</b>'+
-    '<div style="font-size:11px;color:var(--t3);margin:6px 0 12px">'+L('当前余额','Balance')+' '+money(state.balance)+' '+L('积分','pts')+'</div>'+
+  var html = '<div class="sheet"><div class="sheet-h"><b>'+L('账单明细','Ledger')+'</b><button class="x" data-act="closeModal">✕</button></div>'+
+    '<div class="sheet-b">'+
+    '<div style="font-size:11px;color:var(--t3);margin:0 0 12px">'+L('当前余额','Balance')+' '+money(state.balance)+' '+L('积分','pts')+'</div>'+
     rows+'</div><div class="sheet-f" style="display:flex"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('关闭','Close')+'</button></div></div>';
   openModal(html);
 }
@@ -1648,19 +1653,56 @@ function openFaqSheet(){
     [L('中奖什么时候到账？','When is a win paid?'), L('赛事结束由管理员在后台标记中奖，奖金自动入账并生成账单流水；取消赛事会退回本金。','Admins settle tickets after matches; winnings are credited automatically and logged. Void matches refund the stake.')],
     [L('换设备后数据还在吗？','Is my data kept on other devices?'), L('账号、余额、投注、账单都存在平台数据库，用同一账号登录即可看到。','Everything is stored server-side; sign in with the same account anywhere.')]
   ];
-  var html = '<div class="sheet"><div class="sheet-b"><b style="font-size:15px">'+L('常见问题','FAQ')+'</b>'+
-    items.map(function(it){
+  var html = '<div class="sheet"><div class="sheet-h"><b>'+L('常见问题','FAQ')+'</b><button class="x" data-act="closeModal">✕</button></div>'+
+    '<div class="sheet-b">'+items.map(function(it){
       return '<div style="margin-top:12px"><b style="font-size:12.5px;color:#EAF0F8">'+it[0]+'</b>'+
         '<div style="font-size:11px;color:#93A3B8;line-height:1.75;margin-top:4px">'+it[1]+'</div></div>';
-    }).join('')+'</div><div class="sheet-f" style="display:flex"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('我知道了','Got it')+'</button></div></div>';
+    }).join('')+'</div><div class="sheet-f" style="display:flex"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('关闭','Close')+'</button></div></div>';
   openModal(html);
+}
+
+/* 申请充值弹层 */
+function openRechargeSheet(){
+  if(!state.user.loggedIn){ toast(L('请先登录','Please sign in')); go('login'); return; }
+  var html = '<div class="sheet"><div class="sheet-h"><b>'+L('申请充值','Top up request')+'</b>'+
+    '<button class="x" data-act="closeModal">✕</button></div>'+
+    '<div class="sheet-b">'+
+    '<div style="font-size:11.5px;color:#93A3B8;line-height:1.8">'+
+      L('注册不赠送积分，投注前需要由平台管理员为你的账户充值。把下面的账号信息发给管理员即可。','New accounts start with 0 points. Send the details below to an admin to get points credited.')+'</div>'+
+    '<div style="margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.03)">'+
+      '<div class="sumrow" style="border:0;padding:5px 0"><span>'+L('手机号','Phone')+'</span><b style="font-family:inherit;font-size:13px">'+state.user.username+'</b></div>'+
+      '<div class="sumrow" style="border:0;padding:5px 0"><span>'+L('用户编号','User ID')+'</span><b style="font-family:inherit;font-size:13px">'+state.user.uid+'</b></div>'+
+      '<div class="sumrow" style="border:0;padding:5px 0"><span>'+L('当前余额','Balance')+'</span><b>'+money(state.balance)+' '+L('积分','pts')+'</b></div>'+
+    '</div>'+
+    '<div class="field" style="margin-top:12px"><label>'+L('怎么充值','How it works')+'</label>'+
+      '<div style="font-size:11px;color:#93A3B8;line-height:1.9">'+
+      L('1. 把上面的手机号 / 用户编号发给平台管理员','1. Send your phone / user ID to the admin')+'<br>'+
+      L('2. 管理员在后台「用户管理」点「充值」，输入积分数量','2. The admin tops up your balance from the console')+'<br>'+
+      L('3. 到账后刷新本页，余额立即可用','3. Refresh this page — points are ready to use')+'</div></div>'+
+    '<div style="font-size:10.5px;color:var(--t3);line-height:1.7;margin-top:6px">'+L('积分仅用于站内虚拟投注，不可兑换现金。','Points are for in-app virtual betting only and cannot be cashed out.')+'</div>'+
+    '</div>'+
+    '<div class="sheet-f" style="display:flex;gap:8px">'+
+      '<button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('关闭','Close')+'</button>'+
+      '<button class="btn btn-p btn-lg" style="flex:1.3" data-act="copyAccount">'+L('复制账号信息','Copy details')+'</button>'+
+    '</div></div>';
+  openModal(html);
+}
+function copyAccount(){
+  var txt = '手机号：' + state.user.username + '  用户编号：' + state.user.uid;
+  function done(){ closeModal(); toast(L('账号信息已复制，发给管理员即可','Copied — send it to the admin')); }
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(done).catch(function(){ toast(txt); });
+    }else{ toast(txt); }
+  }catch(e){ toast(txt); }
 }
 
 /* 修改密码弹层 */
 function openPwdSheet(){
   if(!state.user.loggedIn){ toast(L('请先登录','Please sign in')); go('login'); return; }
-  var html = '<div class="sheet"><div class="sheet-b"><b style="font-size:15px">'+L('修改登录密码','Change password')+'</b>'+
-    '<div class="field" style="margin-top:12px"><label>'+L('原密码','Current password')+'</label><div class="bi"><input id="pOld" type="password"></div></div>'+
+  var html = '<div class="sheet"><div class="sheet-h"><b>'+L('修改登录密码','Change password')+'</b><button class="x" data-act="closeModal">✕</button></div>'+
+    '<div class="sheet-b">'+
+    '<div class="field" style="margin-top:2px"><label>'+L('原密码','Current password')+'</label><div class="bi"><input id="pOld" type="password"></div></div>'+
     '<div class="field"><label>'+L('新密码（至少 6 位）','New password (6+ chars)')+'</label><div class="bi"><input id="pNew" type="password"></div></div>'+
     '<div style="color:#FF808C;font-size:11.5px;min-height:16px" id="pErr"></div></div>'+
     '<div class="sheet-f" style="display:flex;gap:8px"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('取消','Cancel')+'</button>'+
@@ -1931,8 +1973,11 @@ document.addEventListener('click', function(e){
   var act = el.getAttribute('data-act');
 
   if(act === 'closeModal'){
-    if(!e.target.classList || !e.target.classList.contains('overlay')) return;
-    closeModal(); return;
+    var t = e.target;
+    var hit = t.closest ? t.closest('[data-act="closeModal"]') : null;
+    /* 点遮罩本身，或点弹层内的 ✕ / 关闭 / 取消 按钮，都关闭 */
+    if((t.classList && t.classList.contains('overlay')) || (hit && !hit.classList.contains('overlay'))){ closeModal(); }
+    return;
   }
   if(act === 'go'){
     e.preventDefault();
@@ -1998,10 +2043,8 @@ document.addEventListener('click', function(e){
   if(act === 'openFaq'){ openFaqSheet(); return; }
   if(act === 'openPwd'){ openPwdSheet(); return; }
   if(act === 'savePwd'){ savePwd(); return; }
-  if(act === 'goRecharge'){
-    toast(L('充值由平台管理员在后台记账发放，请联系管理员','Top-ups are issued by admins from the console — please contact them'));
-    return;
-  }
+  if(act === 'goRecharge'){ openRechargeSheet(); return; }
+  if(act === 'copyAccount'){ copyAccount(); return; }
   if(act === 'submitAuth'){
     var isReg = state.authTab === 'reg';
     var acct = document.getElementById('fAcct'), pwd = document.getElementById('fPwd');
@@ -2058,8 +2101,12 @@ document.addEventListener('input', function(e){
   }
 });
 
-/* 登录 / 注册页支持回车提交 */
+/* 登录 / 注册页支持回车提交；弹层支持 Esc 关闭 */
 document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape'){
+    if(document.getElementById('modal-root') && document.getElementById('modal-root').innerHTML){ closeModal(); }
+    return;
+  }
   if(e.key !== 'Enter') return;
   if(state.route.name !== 'login' && state.route.name !== 'register') return;
   var btn = document.querySelector('[data-act="submitAuth"]');
