@@ -596,7 +596,7 @@ function loadMyBets(){
           time: fmtStamp(b.createdAt), status: b.status, result: b.status === 'won' ? '+' + b.ret : (b.status === 'lost' ? '0' : '—')
         };
       }).filter(function(b){
-        return b.items.length && MATCHES.some(function(m){ return m.id === b.items[0].mid; });
+        return b.items && b.items.length;
       });
       render();
     }).catch(function(){});
@@ -606,6 +606,9 @@ function loadMyLedger(){
   fetch('/api/my/ledger', {credentials:'same-origin'}).then(function(r){ return r.ok ? r.json() : []; })
     .then(function(rows){ state.ledger = rows || []; render(); })
     .catch(function(){});
+}
+function reloadAccount(){
+  if(state.user && state.user.loggedIn){ loadMyBets(); loadMyLedger(); }
 }
 
 /* 本站用户编号：自动生成并保存在本机，后台“用户管理”按此编号归档 */
@@ -644,7 +647,8 @@ function lgName(k){
   return k;
 }
 function lgMeta(k){ for(var i=0;i<LEAGUES.length;i++){ if(LEAGUES[i].k === k) return LEAGUES[i]; } return LEAGUES[0]; }
-function tname(id){ return TEAMS[id][state.lang === 'en' ? 'en' : 'cn']; }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function tname(id){ var t = TEAMS[id]; return t ? t[state.lang === 'en' ? 'en' : 'cn'] : (id || '—'); }
 
 var DAY_TODAY = 'today';
 var MATCHES = [];
@@ -670,7 +674,7 @@ function bootData(){
   var done = false;
   function start(){ if(done) return; done = true; bootRoute(); }
   fetch('/api/bootstrap').then(function(r){ return r.json(); })
-    .then(function(d){ applyBootstrap(d); start(); })
+    .then(function(d){ applyBootstrap(d); reloadAccount(); start(); })
     .catch(function(){ start(); });
   setTimeout(function(){ if(!done) start(); }, 2500);
 }
@@ -1524,10 +1528,10 @@ function renderBet(){
   }else{
     html += '<div class="bets">';
     state.bets.forEach(function(b){
-      var first = b.items[0];
+      var first = b.items[0] || {};
       var m = matchById(first.mid);
-      var mk = marketsFor(m)[first.mk];
-      var p = null; mk.picks.forEach(function(x){ if(x.k===first.pk) p = x; });
+      var mk = (m ? marketsFor(m)[first.mk] : null) || { cn: (first.mk || '').toUpperCase(), en: (first.mk || '').toUpperCase(), picks: [] };
+      var p = null; (mk.picks || []).forEach(function(x){ if(x.k===first.pk) p = x; });
       var stTag = b.status === 'pending' ? '<span class="tag y">'+L('待结算','Pending')+'</span>'
         : (b.status === 'won' ? '<span class="tag g">'+L('已中奖','Won')+'</span>'
         : (b.status === 'void' ? '<span class="tag">'+L('已取消 · 退回本金','Void · refunded')+'</span>'
@@ -1536,8 +1540,8 @@ function renderBet(){
         : (b.status === 'won' ? '<span style="font-family:Barlow">+'+money(b.ret)+'</span>'
         : (b.status === 'void' ? L('退回','Refunded') : '0'));
       html += '<div class="bcard"><div class="hd"><b>#'+b.id+'</b><span style="margin-left:auto">'+stTag+'</span></div>'+
-        '<div class="m">'+tname(m.h)+' vs '+tname(m.a)+(b.items.length>1?'<span class="tag">+'+ (b.items.length-1) +'</span>':'')+'</div>'+
-        '<div class="meta">'+lgName(m.lg)+' · '+L(mk.cn,mk.en)+' · '+(p?L(p.cn,p.en):'')+' @ '+n2(first.od)+' · '+ticketTypeOf(b)+'</div>'+
+        '<div class="m">'+(m ? tname(m.h)+' vs '+tname(m.a) : L('赛事已下架','Match removed')+' · '+esc(first.mid || ''))+(b.items.length>1?'<span class="tag">+'+ (b.items.length-1) +'</span>':'')+'</div>'+
+        '<div class="meta">'+(m ? lgName(m.lg)+' · ' : '')+L(mk.cn,mk.en)+' · '+(p?L(p.cn,p.en):'')+' @ '+n2(first.od)+' · '+ticketTypeOf(b)+'</div>'+
         '<div class="ft"><div><small>'+L('投注金额','Stake')+'</small><b>'+money(b.stake)+'</b></div>'+
           '<div><small>'+L('预计返还','Return')+'</small><b style="color:#5CF5B8">'+money(b.ret)+'</b></div>'+
           '<div><small>'+L('结算结果','Settlement')+'</small><b style="color:'+(b.status==='won'?'#5CF5B8':(b.status==='lost'?'#FF808C':'#9AA9BC'))+'">'+res+'</b></div>'+
