@@ -13,7 +13,7 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin888';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'xsports-dev-secret';
 const COOKIE_NAME = 'xs_admin';
 const SESSION_TTL = 8 * 60 * 60 * 1000;
-const START_BALANCE = Number(process.env.START_BALANCE || 100000);
+const START_BALANCE = Number(process.env.START_BALANCE || 0);
 
 if (!DATABASE_URL) {
   console.error('[fatal] DATABASE_URL is missing');
@@ -255,14 +255,17 @@ app.post('/api/auth/register', async (req, res, next) => {
     }
     if (!uid) return res.status(500).json({ error: '用户编号分配失败，请重试' });
     const name = String(nickname || '').trim().slice(0, 40) || phone;
+    const startBalance = START_BALANCE > 0 ? START_BALANCE : 0;
     await pool.query(
       `insert into users(uid,name,phone,username,pass_hash,balance,status,last_seen)
        values($1,$2,$3,$4,$5,$6,'active',now())`,
-      [uid, name, phone, phone, hashPassword(password), START_BALANCE]
+      [uid, name, phone, phone, hashPassword(password), startBalance]
     );
-    await writeLedger(uid, 'recharge', START_BALANCE, START_BALANCE, null, '新用户注册赠送积分');
+    if (startBalance > 0) {
+      await writeLedger(uid, 'recharge', startBalance, startBalance, null, '新用户注册赠送积分');
+    }
     res.setHeader('Set-Cookie', playerCookie(uid));
-    res.json({ ok: true, user: { uid, username: phone, name, balance: START_BALANCE, status: 'active' } });
+    res.json({ ok: true, user: { uid, username: phone, name, balance: startBalance, status: 'active' } });
   } catch (e) { next(e); }
 });
 
@@ -324,7 +327,7 @@ app.post('/api/bets', requirePlayer, async (req, res, next) => {
     if (!(amount > 0)) return res.status(400).json({ error: '投注金额不正确' });
     const uid = req.player.uid;
     const balance = req.player.balance;
-    if (amount > balance) return res.status(400).json({ error: '虚拟积分不足' });
+    if (amount > balance) return res.status(400).json({ error: '积分不足，请联系平台管理员充值' });
     const retNum = Math.round(Number(ret || 0) * 100) / 100;
     const ins = await pool.query(
       `insert into bets(ticket,client,items,stake,ret,status) values($1,$2,$3,$4,$5,'pending')

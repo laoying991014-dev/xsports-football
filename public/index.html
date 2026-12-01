@@ -1648,7 +1648,7 @@ function openLedgerSheet(){
 function openFaqSheet(){
   var items = [
     [L('怎么开始投注？','How do I bet?'), L('注册登录后，在比赛详情里选玩法，加入投注单，输入积分金额确认投注。未登录不能投注。','Sign up, pick a market, add to slip, then confirm with points. You must be signed in.')],
-    [L('积分从哪里来？','Where do points come from?'), L('注册即赠送 100,000 虚拟积分；需要更多可向平台管理员申请充值（后台记账）。积分不可兑换现金。','Each new account gets 100,000 virtual points. Admins can top up from the console. Points are not cashable.')],
+    [L('积分从哪里来？','Where do points come from?'), L('注册不再赠送积分，账户初始余额为 0；需要投注请点「申请充值」联系平台管理员，由管理员在后台记账充值。积分不可兑换现金。','New accounts start at 0 points. Use “Top up request” to ask an admin, who credits points from the console. Points are not cashable.')],
     [L('中奖什么时候到账？','When is a win paid?'), L('赛事结束由管理员在后台标记中奖，奖金自动入账并生成账单流水；取消赛事会退回本金。','Admins settle tickets after matches; winnings are credited automatically and logged. Void matches refund the stake.')],
     [L('换设备后数据还在吗？','Is my data kept on other devices?'), L('账号、余额、投注、账单都存在平台数据库，用同一账号登录即可看到。','Everything is stored server-side; sign in with the same account anywhere.')]
   ];
@@ -1710,8 +1710,8 @@ function renderAuth(isReg){
     '<div id="authErr" style="color:#FF808C;font-size:11.5px;min-height:16px;margin:2px 0 8px"></div>'+
     '<button class="btn btn-p btn-lg" style="width:100%" data-act="submitAuth">'+(isReg?L('立即注册','Create account'):L('登录','Sign in'))+'</button>'+
     '<div style="font-size:10.5px;color:var(--t3);line-height:1.7;margin-top:12px;text-align:center">'+
-      L('新注册账号赠送 100,000 虚拟积分体验金；投注仅使用虚拟积分，不涉及真实货币。',
-        'New accounts start with 100,000 virtual points; no real money is involved.')+'</div>'+
+      L('注册成功后余额为 0，需向平台充值积分解锁投注；投注仅使用虚拟积分，不涉及真实货币。',
+        'New accounts start with 0 points; top up from the platform to start betting. No real money is involved.')+'</div>'+
     '</div></div></div></main>';
   return html;
 }
@@ -1785,7 +1785,7 @@ function openConfirmSheet(){
   if(!state.user.loggedIn){ closeModal(); go('login'); toast(L('请先登录后再投注','Please sign in before betting')); return; }
   if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
   if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
-  if(state.stake > state.balance){ toast(L('虚拟积分不足','Not enough points')); return; }
+  if(state.stake > state.balance){ toast(L('积分不足，请先充值积分','Not enough points — please top up')); return; }
   var items = state.slip.map(function(s){
     var m = matchById(s.mid), mk = marketsFor(m)[s.mk], p = null;
     mk.picks.forEach(function(x){ if(x.k===s.pk) p = x; });
@@ -1817,7 +1817,7 @@ function placeBet(){
   if(!state.user.loggedIn){ closeModal(); go('login'); toast(L('请先登录后再投注','Please sign in before betting')); return; }
   if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
   if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
-  if(state.stake > state.balance){ toast(L('虚拟积分不足','Not enough points')); return; }
+  if(state.stake > state.balance){ toast(L('积分不足，请先充值积分','Not enough points — please top up')); return; }
   _sending = true;
   var ret = potentialReturn();
   var id = orderNo();
@@ -2036,7 +2036,7 @@ document.addEventListener('click', function(e){
         loadMyBets(); loadMyLedger();
         state.slip = state.slip; saveState();
         go('me');
-        toast(isReg ? L('注册成功，已赠送 100,000 虚拟积分','Registered — 100,000 points credited')
+        toast(isReg ? L('注册成功，请充值积分后再投注','Registered — top up points to start betting')
                     : L('登录成功','Signed in'));
       })
       .catch(function(){ fail(L('网络错误，请重试','Network error, please retry')); });

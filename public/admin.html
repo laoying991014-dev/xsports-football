@@ -221,7 +221,7 @@ function usersView(){
       '<button class="btn btn-p" id="addUser">＋ 新增用户</button>' +
       '<input class="search" id="userQ" placeholder="搜索用户编号 / 昵称 / 手机" value="' + esc(state.userQuery) + '">' +
       '<button class="btn btn-o btn-s" id="userSearch">搜索</button>' +
-      '<span class="hint">前台访客首次投注会自动开户；也可在此手工开户并发放初始积分</span></div>' +
+      '<span class="hint">玩家在前台用手机号自助注册；也可在此手工开户并设置初始积分</span></div>' +
     '<div class="card"><div class="card-hd"><b>用户列表</b><div class="sp"></div>' +
     '<span class="muted" style="font-size:11.5px">共 ' + state.users.length + ' 个账户</span></div>' +
     '<div style="max-height:56vh;overflow:auto"><table><thead><tr><th>用户编号</th><th>昵称</th><th>手机</th><th>积分余额</th><th>投注单数</th><th>投注额</th><th>预计派奖</th><th>状态</th><th>最近投注</th><th>操作</th></tr></thead>' +
@@ -382,7 +382,7 @@ function openUserModal(u){
          : '<div class="field"><label>用户编号（留空自动生成）</label><input id="uUid" placeholder="U123456789"></div>') +
       '<div class="row2"><div class="field"><label>昵称</label><input id="uName" value="' + esc(u ? u.name : '') + '" placeholder="例如 王先生"></div>' +
       '<div class="field"><label>手机号</label><input id="uPhone" value="' + esc(u ? u.phone : '') + '" placeholder="选填"></div></div>' +
-      (u ? '' : '<div class="field"><label>初始积分</label><input id="uBal" value="100000" placeholder="0"></div>') +
+      (u ? '' : '<div class="field"><label>初始积分</label><input id="uBal" value="0" placeholder="0"></div>') +
       '<div class="field"><label>状态</label><select id="uStatus">' + opt('active','正常', u ? u.status : 'active') + opt('banned','已封禁', u ? u.status : 'active') + '</select></div>' +
       '<div class="field"><label>备注</label><input id="uNote" value="' + esc(u ? u.note : '') + '" placeholder="选填，便于内部标记"></div>' +
       '<div class="err" id="uErr"></div>' +
