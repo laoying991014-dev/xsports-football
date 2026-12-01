@@ -228,6 +228,12 @@ app.patch('/api/admin/matches/:id', requireAdmin, async (req, res, next) => {
     }
     if (b.time !== undefined) put('time', String(b.time));
     if (b.venue !== undefined) put('venue', String(b.venue));
+    if (b.lg !== undefined) put('lg', String(b.lg));
+    if (b.day !== undefined) put('day', String(b.day));
+    if (b.h !== undefined) put('h', String(b.h));
+    if (b.a !== undefined) put('a', String(b.a));
+    if (b.ref !== undefined) put('ref', String(b.ref));
+    if (b.o !== undefined) put('odds', JSON.stringify(b.o));
     if (!fields.length) return res.status(400).json({ error: 'nothing to update' });
     values.push(req.params.id);
     const { rowCount } = await pool.query(`update matches set ${fields.join(', ')} where id = $${values.length}`, values);
@@ -235,18 +241,28 @@ app.patch('/api/admin/matches/:id', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+app.get('/api/admin/teams', requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query('select id, cn, en, ab from teams order by cn');
+    res.json(rows);
+  } catch (e) { next(e); }
+});
+
 app.post('/api/admin/matches', requireAdmin, async (req, res, next) => {
   try {
     const b = req.body || {};
-    if (!b.id || !b.h || !b.a) return res.status(400).json({ error: 'id, h, a required' });
+    if (!b.h || !b.a) return res.status(400).json({ error: '请选择主队和客队' });
+    if (String(b.h) === String(b.a)) return res.status(400).json({ error: '主队和客队不能相同' });
+    const id = b.id || 'm' + Date.now().toString(36);
+    const o = Object.assign({ h: 2.0, d: 3.2, a: 3.4, ahl: '0', ah: [1.9, 2.0], oul: '2.5', ou: [1.9, 1.96] }, b.o || {});
     await pool.query(
       `insert into matches(id,lg,h,a,st,min,sc_h,sc_a,day,time,venue,ref,odds)
        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-      [b.id, b.lg || 'EPL', b.h, b.a, b.st || 'up', b.min || 0,
+      [id, b.lg || 'EPL', b.h, b.a, b.st || 'up', b.min || 0,
        b.sc ? b.sc[0] : null, b.sc ? b.sc[1] : null,
-       b.day || 'today', b.time || '20:00', b.venue || '', b.ref || '', b.o || { h: 2, d: 3.2, a: 3 }]
+       b.day || 'today', b.time || '20:00', b.venue || '', b.ref || '', o]
     );
-    res.json({ ok: true });
+    res.json({ ok: true, id });
   } catch (e) { next(e); }
 });
 

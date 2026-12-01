@@ -9,7 +9,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--t1);font:14px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--green);text-decoration:none}
-.wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+.wrap{max-width:1280px;margin:0 auto;padding:22px 18px 60px}
 .hd{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--card2);border:1px solid var(--line);border-radius:14px;margin-bottom:18px}
 .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#00C878,#0A8F5C);display:grid;place-items:center;font-weight:800;color:#04231A;font-size:13px}
 .hd b{font-size:15px}
@@ -19,6 +19,7 @@ a{color:var(--green);text-decoration:none}
 .btn:hover{border-color:#3D4A5E}
 .btn-p{background:linear-gradient(135deg,#00C878,#0AA968);border:none;color:#052A1D;font-weight:700}
 .btn-o{background:transparent}
+.btn-d{background:transparent;border-color:rgba(255,77,94,.45);color:#FF8A96}
 .btn-s{padding:5px 10px;font-size:11.5px;border-radius:7px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
@@ -29,8 +30,8 @@ a{color:var(--green);text-decoration:none}
 .card-hd b{font-size:13.5px}
 .card-hd .sp{flex:1}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
-th,td{padding:9px 12px;text-align:left;border-bottom:1px solid rgba(42,53,70,.6);white-space:nowrap}
-th{color:var(--t3);font-weight:600;font-size:11.5px;background:rgba(21,29,39,.7);position:sticky;top:0}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid rgba(42,53,70,.6);white-space:nowrap}
+th{color:var(--t3);font-weight:600;font-size:11.5px;background:rgba(21,29,39,.7);position:sticky;top:0;z-index:1}
 tr:hover td{background:rgba(255,255,255,.02)}
 .tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:700}
 .tag-live{background:rgba(255,77,94,.14);color:#FF8A96;border:1px solid rgba(255,77,94,.35)}
@@ -48,26 +49,45 @@ input:focus,select:focus{border-color:rgba(0,200,120,.55)}
 .field label{display:block;font-size:11.5px;color:var(--t3);margin-bottom:6px}
 .err{color:#FF8A96;font-size:12px;min-height:18px;margin-top:4px}
 .foot{margin-top:22px;font-size:11.5px;color:var(--t3);text-align:center}
-.bar{display:flex;gap:8px;align-items:center}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .muted{color:var(--t3)}
 .pill{padding:3px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;color:var(--t2)}
+.overlay{position:fixed;inset:0;background:rgba(6,10,16,.72);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal{width:100%;max-width:560px;background:var(--card);border:1px solid var(--line);border-radius:16px;max-height:88vh;overflow:auto}
+.modal-hd{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:2}
+.modal-hd b{font-size:14px}
+.modal-hd .sp{flex:1}
+.modal-bd{padding:16px 18px}
+.modal-ft{padding:14px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--card)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.odds-input{width:66px;text-align:center;font-variant-numeric:tabular-nums}
+.hint{font-size:11.5px;color:var(--t3);margin-top:4px}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<div id="modal-root"></div>
 
 <script>
-var state = { user: null, tab: 'matches', matches: [], bets: [], stats: null };
+var LEAGUES = [
+  ['EPL','英超'],['LALIGA','西甲'],['SERIEA','意甲'],['BUNDES','德甲'],
+  ['LIGUE1','法甲'],['UCL','欧冠'],['WC','世界杯'],['ASIA','亚洲赛事']
+];
+var DAYS = [['today','今天'],['tmr','明天'],['wed','周三']];
+
+var state = { user: null, tab: 'matches', matches: [], bets: [], stats: null, teams: [] };
 
 function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function fmt(n){ return Number(n || 0).toLocaleString('en-US'); }
+
 function api(path, opt){
   opt = opt || {};
   opt.headers = Object.assign({'Content-Type':'application/json'}, opt.headers || {});
   opt.credentials = 'same-origin';
   return fetch(path, opt).then(function(r){
     if(r.status === 401){ logoutView(); throw new Error('unauthorized'); }
-    return r.json().then(function(d){ if(!r.ok) throw new Error(d.error || 'request failed'); return d; });
+    return r.json().then(function(d){ if(!r.ok) throw new Error(d.error || '请求失败'); return d; });
   });
 }
 
@@ -85,12 +105,11 @@ function loginView(msg){
     if(!u || !p){ document.getElementById('e').textContent = '请输入账号和密码'; return; }
     api('/api/admin/login', {method:'POST', body: JSON.stringify({username:u, password:p})})
       .then(function(){ state.user = u; load(); })
-      .catch(function(err){ document.getElementById('e').textContent = '账号或密码不正确'; });
+      .catch(function(){ document.getElementById('e').textContent = '账号或密码不正确'; });
   }
   document.getElementById('go').onclick = submit;
-  document.getElementById('app').addEventListener('keydown', function(e){ if(e.key === 'Enter') submit(); });
+  document.getElementById('app').onkeydown = function(e){ if(e.key === 'Enter') submit(); };
 }
-
 function logoutView(){ state.user = null; loginView(); }
 
 function header(){
@@ -102,8 +121,7 @@ function header(){
 
 function kpis(){
   var s = state.stats || {};
-  return '<div class="grid">' +
-    kpi('赛事总数', fmt(s.matches)) + kpi('进行中', fmt(s.live)) +
+  return '<div class="grid">' + kpi('赛事总数', fmt(s.matches)) + kpi('进行中', fmt(s.live)) +
     kpi('投注单数', fmt(s.bets)) + kpi('累计虚拟投注', fmt(s.stake)) +
     kpi('球队资料', fmt(s.teams)) + kpi('资讯条数', fmt(s.news)) + '</div>';
 }
@@ -118,26 +136,37 @@ function tabs(){
     '<a class="btn btn-o btn-s" href="/" target="_blank">打开前台</a></div>';
 }
 
+function opt(v, label, cur){ return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + label + '</option>'; }
+function teamOptions(cur){
+  return state.teams.map(function(t){ return opt(t.id, t.cn + '（' + t.ab + '）', cur); }).join('');
+}
+
 function matchesView(){
   var rows = state.matches.map(function(m){
+    var o = m.o || {};
     return '<tr data-id="' + esc(m.id) + '">' +
-      '<td>' + esc(m.id) + '</td><td>' + esc(m.lg) + '</td>' +
+      '<td class="muted">' + esc(m.id) + '</td>' +
+      '<td><select data-f="lg" style="width:96px">' + LEAGUES.map(function(l){ return opt(l[0], l[1], m.lg); }).join('') + '</select></td>' +
       '<td>' + esc(m.h) + ' vs ' + esc(m.a) + '</td>' +
-      '<td><select data-f="st" style="width:92px">' +
-        opt('up', '未开始', m.st) + opt('live', '进行中', m.st) + opt('ft', '已结束', m.st) +
-      '</select></td>' +
-      '<td><input data-f="sc" style="width:64px" value="' + (m.sc ? m.sc[0] + ':' + m.sc[1] : '') + '" placeholder="0:0"></td>' +
-      '<td><input data-f="min" style="width:52px" value="' + (m.min || 0) + '"></td>' +
-      '<td><input data-f="time" style="width:66px" value="' + esc(m.time) + '"></td>' +
-      '<td><input data-f="venue" style="width:150px" value="' + esc(m.venue) + '"></td>' +
-      '<td><button class="btn btn-p btn-s" data-save>保存</button></td></tr>';
+      '<td><select data-f="st" style="width:90px">' + opt('up','未开始',m.st) + opt('live','进行中',m.st) + opt('ft','已结束',m.st) + '</select></td>' +
+      '<td><input data-f="sc" class="odds-input" style="width:58px" value="' + (m.sc ? m.sc[0] + ':' + m.sc[1] : '') + '" placeholder="0:0"></td>' +
+      '<td><input data-f="min" class="odds-input" style="width:48px" value="' + (m.min || 0) + '"></td>' +
+      '<td><input data-f="time" style="width:62px" value="' + esc(m.time) + '"></td>' +
+      '<td><input data-f="oh" class="odds-input" value="' + esc(o.h == null ? '' : o.h) + '"></td>' +
+      '<td><input data-f="od" class="odds-input" value="' + esc(o.d == null ? '' : o.d) + '"></td>' +
+      '<td><input data-f="oa" class="odds-input" value="' + esc(o.a == null ? '' : o.a) + '"></td>' +
+      '<td><button class="btn btn-p btn-s" data-save>保存</button> ' +
+        '<button class="btn btn-o btn-s" data-odds>赔率</button> ' +
+        '<button class="btn btn-d btn-s" data-del>删除</button></td></tr>';
   }).join('');
-  return '<div class="card"><div class="card-hd"><b>赛事管理</b><span class="muted" style="font-size:11.5px">修改状态 / 比分 / 时间后点击保存，立即生效</span><div class="sp"></div>' +
+  return '<div class="bar" style="margin-bottom:10px">' +
+      '<button class="btn btn-p" id="addMatch">＋ 新增比赛</button>' +
+      '<span class="hint">主胜 / 平 / 客胜 赔率可直接在表格里改，改完点保存；让球、大小球点“赔率”设置</span></div>' +
+    '<div class="card"><div class="card-hd"><b>赛事列表</b><div class="sp"></div>' +
     '<span class="muted" style="font-size:11.5px">共 ' + state.matches.length + ' 场</span></div>' +
-    '<div style="max-height:58vh;overflow:auto"><table><thead><tr><th>编号</th><th>联赛</th><th>对阵</th><th>状态</th><th>比分</th><th>分钟</th><th>开赛</th><th>场地</th><th></th></tr></thead>' +
+    '<div style="max-height:56vh;overflow:auto"><table><thead><tr><th>编号</th><th>联赛</th><th>对阵</th><th>状态</th><th>比分</th><th>分钟</th><th>开赛</th><th>主胜</th><th>平</th><th>客胜</th><th>操作</th></tr></thead>' +
     '<tbody>' + rows + '</tbody></table></div></div>';
 }
-function opt(v, label, cur){ return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + label + '</option>'; }
 
 function betsView(){
   if(!state.bets.length) return '<div class="card"><div class="card-hd"><b>投注记录</b></div><div style="padding:26px;color:var(--t3);font-size:12.5px">暂无投注记录</div></div>';
@@ -148,58 +177,198 @@ function betsView(){
       '<td><span class="tag tag-' + esc(b.status) + '">' + esc(b.status) + '</span></td>' +
       '<td class="muted">' + esc((b.createdAt || '').slice(0, 16).replace('T', ' ')) + '</td>' +
       '<td><select data-bet="' + b.id + '" style="width:86px">' +
-        opt('pending', '待结算', b.status) + opt('won', '已中奖', b.status) + opt('lost', '未中', b.status) + opt('void', '已取消', b.status) +
+        opt('pending','待结算',b.status) + opt('won','已中奖',b.status) + opt('lost','未中',b.status) + opt('void','已取消',b.status) +
       '</select></td></tr>';
   }).join('');
   return '<div class="card"><div class="card-hd"><b>投注记录</b><div class="sp"></div><span class="muted" style="font-size:11.5px">最新 ' + state.bets.length + ' 条</span></div>' +
-    '<div style="max-height:58vh;overflow:auto"><table><thead><tr><th>投注编号</th><th>选项</th><th>金额</th><th>预计返还</th><th>状态</th><th>时间</th><th>改状态</th></tr></thead>' +
+    '<div style="max-height:56vh;overflow:auto"><table><thead><tr><th>投注编号</th><th>选项</th><th>金额</th><th>预计返还</th><th>状态</th><th>时间</th><th>改状态</th></tr></thead>' +
     '<tbody>' + rows + '</tbody></table></div></div>';
 }
 
 function render(){
-  var app = document.getElementById('app');
-  app.innerHTML = header() + kpis() + tabs() + (state.tab === 'matches' ? matchesView() : betsView());
+  document.getElementById('app').innerHTML = header() + kpis() + tabs() + (state.tab === 'matches' ? matchesView() : betsView());
   document.getElementById('out').onclick = function(){ api('/api/admin/logout', {method:'POST'}).then(logoutView); };
-  App.afterRender();
+  bind();
 }
 
-var App = {
-  afterRender: function(){
-    document.querySelectorAll('[data-tab]').forEach(function(b){
-      b.onclick = function(){ state.tab = b.getAttribute('data-tab'); if(state.tab === 'bets') loadBets(); render(); };
-    });
-    document.querySelectorAll('[data-save]').forEach(function(btn){
-      btn.onclick = function(){
-        var tr = btn.closest('tr');
-        var id = tr.getAttribute('data-id');
-        var body = {};
-        tr.querySelectorAll('[data-f]').forEach(function(el){
-          var f = el.getAttribute('data-f');
-          if(f === 'sc'){
-            var v = el.value.trim();
-            body.sc = v ? v.split(':').map(function(x){ return parseInt(x, 10) || 0; }) : null;
-          } else if(f === 'min'){ body.min = parseInt(el.value, 10) || 0; }
-          else { body[f] = el.value; }
-        });
-        api('/api/admin/matches/' + encodeURIComponent(id), {method:'PATCH', body: JSON.stringify(body)})
-          .then(function(){ btn.textContent = '已保存'; setTimeout(function(){ btn.textContent = '保存'; }, 1200); loadStats(); });
-      };
-    });
-    document.querySelectorAll('[data-bet]').forEach(function(sel){
-      sel.onchange = function(){
-        api('/api/admin/bets/' + sel.getAttribute('data-bet'), {method:'PATCH', body: JSON.stringify({status: sel.value})})
-          .then(function(){ loadStats(); });
-      };
-    });
-  }
-};
+/* ---------- 新增比赛弹窗 ---------- */
+function nextMatchId(){
+  var max = 0;
+  state.matches.forEach(function(m){
+    var n = parseInt(String(m.id).replace(/[^0-9]/g, ''), 10);
+    if(n > max) max = n;
+  });
+  var n = max + 1;
+  return 'm' + (n < 10 ? '0' + n : n);
+}
+function openAddModal(){
+  var id = nextMatchId();
+  var html = '<div class="overlay" data-close><div class="modal" onclick="event.stopPropagation()">' +
+    '<div class="modal-hd"><b>新增比赛</b><div class="sp"></div><button class="btn btn-o btn-s" data-closebtn>关闭</button></div>' +
+    '<div class="modal-bd">' +
+      '<div class="row2"><div class="field"><label>比赛编号</label><input id="nId" value="' + id + '"></div>' +
+      '<div class="field"><label>联赛</label><select id="nLg">' + LEAGUES.map(function(l){ return opt(l[0], l[1], 'EPL'); }).join('') + '</select></div></div>' +
+      '<div class="row2"><div class="field"><label>主队</label><select id="nH">' + teamOptions('MCI') + '</select></div>' +
+      '<div class="field"><label>客队</label><select id="nA">' + teamOptions('ARS') + '</select></div></div>' +
+      '<div class="row3"><div class="field"><label>比赛日</label><select id="nDay">' + DAYS.map(function(d){ return opt(d[0], d[1], 'today'); }).join('') + '</select></div>' +
+      '<div class="field"><label>开赛时间</label><input id="nTime" value="20:00" placeholder="20:00"></div>' +
+      '<div class="field"><label>主裁</label><input id="nRef" placeholder="M. Oliver"></div></div>' +
+      '<div class="field"><label>场地</label><input id="nVenue" placeholder="伊蒂哈德球场"></div>' +
+      '<div class="row3"><div class="field"><label>主胜</label><input id="nH1" value="2.05"></div>' +
+      '<div class="field"><label>平局</label><input id="nD" value="3.40"></div>' +
+      '<div class="field"><label>客胜</label><input id="nA1" value="3.30"></div></div>' +
+      '<div class="row2"><div class="field"><label>让球盘口</label><input id="nAhLine" value="-0.25" placeholder="-0.25 / 0 / +0.5"></div>' +
+      '<div class="field"><label>大小球盘口</label><input id="nOuLine" value="2.5/3" placeholder="2.5 / 2.5/3"></div></div>' +
+      '<div class="err" id="nErr"></div>' +
+    '</div>' +
+    '<div class="modal-ft"><button class="btn btn-o" data-closebtn>取消</button>' +
+    '<button class="btn btn-p" id="nSubmit">创建并上线</button></div></div></div>';
+  document.getElementById('modal-root').innerHTML = html;
+  bindOverlay();
+  document.getElementById('nSubmit').onclick = function(){
+    var payload = {
+      id: document.getElementById('nId').value.trim(),
+      lg: document.getElementById('nLg').value,
+      h: document.getElementById('nH').value,
+      a: document.getElementById('nA').value,
+      day: document.getElementById('nDay').value,
+      time: document.getElementById('nTime').value.trim() || '20:00',
+      venue: document.getElementById('nVenue').value.trim(),
+      ref: document.getElementById('nRef').value.trim(),
+      st: 'up',
+      o: {
+        h: Number(document.getElementById('nH1').value) || 2.0,
+        d: Number(document.getElementById('nD').value) || 3.2,
+        a: Number(document.getElementById('nA1').value) || 3.4,
+        ahl: document.getElementById('nAhLine').value.trim() || '0',
+        ah: [1.90, 2.00],
+        oul: document.getElementById('nOuLine').value.trim() || '2.5',
+        ou: [1.90, 1.96]
+      }
+    };
+    if(!payload.id){ document.getElementById('nErr').textContent = '请填写比赛编号'; return; }
+    if(payload.h === payload.a){ document.getElementById('nErr').textContent = '主队和客队不能相同'; return; }
+    api('/api/admin/matches', {method:'POST', body: JSON.stringify(payload)})
+      .then(function(){ closeModal(); loadMatches().then(function(){ loadStats(); }); })
+      .catch(function(err){ document.getElementById('nErr').textContent = err.message; });
+  };
+}
+
+/* ---------- 赔率设置弹窗 ---------- */
+function openOddsModal(m){
+  var o = m.o || {};
+  var ah = o.ah || [1.9, 2.0];
+  var ou = o.ou || [1.9, 1.96];
+  var html = '<div class="overlay" data-close><div class="modal" style="max-width:480px" onclick="event.stopPropagation()">' +
+    '<div class="modal-hd"><b>赔率设置 · ' + esc(m.id) + '</b><div class="sp"></div><button class="btn btn-o btn-s" data-closebtn>关闭</button></div>' +
+    '<div class="modal-bd">' +
+      '<div class="hint" style="margin-bottom:10px">' + esc(m.h) + ' vs ' + esc(m.a) + '</div>' +
+      '<div class="row3"><div class="field"><label>主胜</label><input id="oH" value="' + esc(o.h) + '"></div>' +
+      '<div class="field"><label>平局</label><input id="oD" value="' + esc(o.d) + '"></div>' +
+      '<div class="field"><label>客胜</label><input id="oA" value="' + esc(o.a) + '"></div></div>' +
+      '<div class="row3"><div class="field"><label>让球盘口</label><input id="oAhLine" value="' + esc(o.ahl || '0') + '"></div>' +
+      '<div class="field"><label>让球主队水位</label><input id="oAh1" value="' + esc(ah[0]) + '"></div>' +
+      '<div class="field"><label>让球客队水位</label><input id="oAh2" value="' + esc(ah[1]) + '"></div></div>' +
+      '<div class="row3"><div class="field"><label>大小球盘口</label><input id="oOuLine" value="' + esc(o.oul || '2.5') + '"></div>' +
+      '<div class="field"><label>大球水位</label><input id="oOu1" value="' + esc(ou[0]) + '"></div>' +
+      '<div class="field"><label>小球水位</label><input id="oOu2" value="' + esc(ou[1]) + '"></div></div>' +
+      '<div class="err" id="oErr"></div>' +
+    '</div>' +
+    '<div class="modal-ft"><button class="btn btn-o" data-closebtn>取消</button>' +
+    '<button class="btn btn-p" id="oSave">保存赔率</button></div></div></div>';
+  document.getElementById('modal-root').innerHTML = html;
+  bindOverlay();
+  document.getElementById('oSave').onclick = function(){
+    var o2 = {
+      h: Number(document.getElementById('oH').value) || o.h,
+      d: Number(document.getElementById('oD').value) || o.d,
+      a: Number(document.getElementById('oA').value) || o.a,
+      ahl: document.getElementById('oAhLine').value.trim(),
+      ah: [Number(document.getElementById('oAh1').value) || 1.9, Number(document.getElementById('oAh2').value) || 2.0],
+      oul: document.getElementById('oOuLine').value.trim(),
+      ou: [Number(document.getElementById('oOu1').value) || 1.9, Number(document.getElementById('oOu2').value) || 1.96]
+    };
+    api('/api/admin/matches/' + encodeURIComponent(m.id), {method:'PATCH', body: JSON.stringify({o: o2})})
+      .then(function(){ closeModal(); loadMatches(); })
+      .catch(function(err){ document.getElementById('oErr').textContent = err.message; });
+  };
+}
+
+function bindOverlay(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-closebtn]'), function(el){
+    el.onclick = closeModal;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.overlay'), function(el){
+    el.onclick = function(e){ if(e.target === el) closeModal(); };
+  });
+}
+function closeModal(){ document.getElementById('modal-root').innerHTML = ''; }
+
+function bind(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function(b){
+    b.onclick = function(){ state.tab = b.getAttribute('data-tab'); if(state.tab === 'bets') loadBets(); render(); };
+  });
+  var addBtn = document.getElementById('addMatch');
+  if(addBtn) addBtn.onclick = openAddModal;
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-save]'), function(btn){
+    btn.onclick = function(){
+      var tr = btn.closest('tr');
+      var id = tr.getAttribute('data-id');
+      var body = {};
+      var odds = {};
+      Array.prototype.forEach.call(tr.querySelectorAll('[data-f]'), function(el){
+        var f = el.getAttribute('data-f');
+        if(f === 'sc'){
+          var v = el.value.trim();
+          body.sc = v ? v.split(':').map(function(x){ return parseInt(x, 10) || 0; }) : null;
+        } else if(f === 'min'){ body.min = parseInt(el.value, 10) || 0; }
+        else if(f === 'oh'){ odds.h = Number(el.value) || 0; }
+        else if(f === 'od'){ odds.d = Number(el.value) || 0; }
+        else if(f === 'oa'){ odds.a = Number(el.value) || 0; }
+        else { body[f] = el.value; }
+      });
+      var m = state.matches.filter(function(x){ return x.id === id; })[0] || {};
+      body.o = Object.assign({}, (m.o || {}), odds);
+      api('/api/admin/matches/' + encodeURIComponent(id), {method:'PATCH', body: JSON.stringify(body)})
+        .then(function(){ btn.textContent = '已保存'; setTimeout(function(){ btn.textContent = '保存'; }, 1200); loadStats(); })
+        .catch(function(err){ alert(err.message); });
+    };
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-odds]'), function(btn){
+    btn.onclick = function(){
+      var id = btn.closest('tr').getAttribute('data-id');
+      var m = state.matches.filter(function(x){ return x.id === id; })[0];
+      if(m) openOddsModal(m);
+    };
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-del]'), function(btn){
+    btn.onclick = function(){
+      var id = btn.closest('tr').getAttribute('data-id');
+      if(!confirm('确定删除赛事 ' + id + ' ？')) return;
+      api('/api/admin/matches/' + encodeURIComponent(id), {method:'DELETE'})
+        .then(function(){ loadMatches().then(function(){ loadStats(); }); });
+    };
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bet]'), function(sel){
+    sel.onchange = function(){
+      api('/api/admin/bets/' + sel.getAttribute('data-bet'), {method:'PATCH', body: JSON.stringify({status: sel.value})})
+        .then(function(){ loadStats(); });
+    };
+  });
+}
 
 function loadStats(){ return api('/api/admin/stats').then(function(s){ state.stats = s; render(); }); }
 function loadMatches(){ return api('/api/admin/matches').then(function(d){ state.matches = d; }); }
+function loadTeams(){ return api('/api/admin/teams').then(function(d){ state.teams = d; }); }
 function loadBets(){ return api('/api/admin/bets?limit=50').then(function(d){ state.bets = d; }).then(render); }
 function load(){
-  return Promise.all([loadMatches(), loadStats()])
-    .then(function(){ if(state.tab === 'bets') return loadBets(); render(); })
+  return Promise.all([loadTeams(), loadMatches()])
+    .then(function(){ return loadStats(); })
+    .then(function(){ if(state.tab === 'bets') return loadBets(); })
     .catch(function(err){ if(err.message !== 'unauthorized') console.error(err); });
 }
 
