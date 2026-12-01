@@ -61,6 +61,65 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+/* ---------------- 玩家账号与会话 ---------------- */
+const PLAYER_COOKIE = 'xs_uid';
+const PLAYER_TTL = 30 * 24 * 60 * 60 * 1000;
+
+function hashPassword(pwd) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(pwd), salt, 32).toString('hex');
+  return 'scrypt$' + salt + '$' + hash;
+}
+function verifyPassword(pwd, stored) {
+  try {
+    const parts = String(stored || '').split('$');
+    if (parts.length !== 3) return false;
+    const hash = crypto.scryptSync(String(pwd), parts[1], 32).toString('hex');
+    return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(parts[2], 'hex'));
+  } catch (e) {
+    return false;
+  }
+}
+
+function playerCookie(uid) {
+  const payload = Buffer.from(JSON.stringify({ uid, exp: Date.now() + PLAYER_TTL })).toString('base64url');
+  const token = payload + '.' + sign(payload);
+  return `${PLAYER_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${PLAYER_TTL / 1000}`;
+}
+function readPlayer(req) {
+  const raw = req.headers.cookie || '';
+  const hit = raw.split(';').map((s) => s.trim()).find((s) => s.startsWith(PLAYER_COOKIE + '='));
+  if (!hit) return null;
+  const value = decodeURIComponent(hit.slice(PLAYER_COOKIE.length + 1));
+  const dot = value.lastIndexOf('.');
+  if (dot < 0) return null;
+  const payload = value.slice(0, dot);
+  if (sign(payload) !== value.slice(dot + 1)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data.exp || data.exp < Date.now()) return null;
+    return { uid: data.uid };
+  } catch (e) {
+    return null;
+  }
+}
+async function loadPlayer(req) {
+  const s = readPlayer(req);
+  if (!s) return null;
+  const { rows } = await pool.query('select uid, username, name, balance, status from users where uid = $1', [s.uid]);
+  if (!rows.length) return null;
+  const u = rows[0];
+  return { uid: u.uid, username: u.username || '', name: u.name || u.username || u.uid, balance: Number(u.balance), status: u.status };
+}
+function requirePlayer(req, res, next) {
+  loadPlayer(req).then((u) => {
+    if (!u) return res.status(401).json({ error: '请先登录后再操作' });
+    if (u.status === 'banned') return res.status(403).json({ error: '账号已被封禁，请联系管理员' });
+    req.player = u;
+    next();
+  }).catch(next);
+}
+
 /* ---------------- 用户与账务辅助 ---------------- */
 async function writeLedger(uid, kind, amount, balance, ref, remark) {
   await pool.query(
@@ -173,37 +232,124 @@ app.get('/api/bootstrap', async (req, res, next) => {
   }
 });
 
-app.post('/api/bets', async (req, res, next) => {
+/* ---------------- 玩家账号接口 ---------------- */
+function validUsername(v) { return /^[A-Za-z0-9_]{4,20}$/.test(String(v || '')); }
+
+app.post('/api/auth/register', async (req, res, next) => {
   try {
-    const { ticket, items, stake, ret, client } = req.body || {};
-    if (!ticket || !Array.isArray(items) || !items.length) {
-      return res.status(400).json({ error: 'invalid ticket' });
+    const { username, password, nickname } = req.body || {};
+    if (!validUsername(username)) return res.status(400).json({ error: '账号需为 4-20 位字母、数字或下划线' });
+    if (String(password || '').length < 6) return res.status(400).json({ error: '密码至少 6 位' });
+    const exists = await pool.query('select 1 from users where lower(username) = lower($1)', [username]);
+    if (exists.rowCount) return res.status(400).json({ error: '该账号已被注册' });
+    let uid;
+    for (let i = 0; i < 5; i++) {
+      const candidate = 'U' + String(Math.floor(Math.random() * 900000000) + 100000000);
+      const hit = await pool.query('select 1 from users where uid = $1', [candidate]);
+      if (!hit.rowCount) { uid = candidate; break; }
     }
-    if (!(Number(stake) > 0)) return res.status(400).json({ error: 'invalid stake' });
-    const uid = String(client || '').trim().slice(0, 32);
-    const ins = await pool.query(
-      'insert into bets(ticket,client,items,stake,ret,status) values($1,$2,$3,$4,$5,$6) on conflict (ticket) do nothing returning id',
-      [String(ticket).slice(0, 40), uid, JSON.stringify(items), Number(stake), Number(ret || 0), 'pending']
+    if (!uid) return res.status(500).json({ error: '用户编号分配失败，请重试' });
+    const name = String(nickname || '').trim().slice(0, 40) || username;
+    await pool.query(
+      `insert into users(uid,name,username,pass_hash,balance,status,last_seen)
+       values($1,$2,$3,$4,$5,'active',now())`,
+      [uid, name, username, hashPassword(password), START_BALANCE]
     );
-    let balance = null;
-    if (ins.rowCount && uid) {
-      const u = await ensureUser(uid);
-      const upd = await pool.query('update users set balance = balance - $2, last_seen = now() where uid = $1 returning balance', [uid, Number(stake)]);
-      balance = Number(upd.rows[0].balance);
-      await writeLedger(uid, 'bet', -Number(stake), balance, String(ticket).slice(0, 40), '投注扣款');
-    }
-    res.json({ ok: true, ticket, balance });
-  } catch (e) {
-    next(e);
-  }
+    await writeLedger(uid, 'recharge', START_BALANCE, START_BALANCE, null, '新用户注册赠送积分');
+    res.setHeader('Set-Cookie', playerCookie(uid));
+    res.json({ ok: true, user: { uid, username, name, balance: START_BALANCE, status: 'active' } });
+  } catch (e) { next(e); }
 });
 
-app.get('/api/me', async (req, res, next) => {
+app.post('/api/auth/login', async (req, res, next) => {
   try {
-    const uid = String(req.query.uid || '').trim().slice(0, 32);
-    if (!uid) return res.status(400).json({ error: 'uid required' });
-    const u = await ensureUser(uid);
-    res.json({ uid, balance: u.balance });
+    const { username, password } = req.body || {};
+    if (!username || !password) return res.status(400).json({ error: '请输入账号和密码' });
+    const { rows } = await pool.query(
+      'select uid, username, name, balance, status, pass_hash from users where lower(username) = lower($1)',
+      [String(username).trim()]
+    );
+    if (!rows.length || !verifyPassword(password, rows[0].pass_hash)) {
+      return res.status(401).json({ error: '账号或密码不正确' });
+    }
+    const u = rows[0];
+    await pool.query('update users set last_seen = now() where uid = $1', [u.uid]);
+    res.setHeader('Set-Cookie', playerCookie(u.uid));
+    res.json({ ok: true, user: { uid: u.uid, username: u.username, name: u.name, balance: Number(u.balance), status: u.status } });
+  } catch (e) { next(e); }
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  res.setHeader('Set-Cookie', `${PLAYER_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/me', async (req, res, next) => {
+  try {
+    const u = await loadPlayer(req);
+    if (!u) return res.json({ loggedIn: false });
+    res.json({ loggedIn: true, user: u });
+  } catch (e) { next(e); }
+});
+
+app.post('/api/auth/password', (req, res, next) => {
+  requirePlayer(req, res, () => {
+    (async () => {
+      const { oldPassword, newPassword } = req.body || {};
+      const { rows } = await pool.query('select pass_hash from users where uid = $1', [req.player.uid]);
+      if (!rows.length || !verifyPassword(oldPassword || '', rows[0].pass_hash)) {
+        return res.status(401).json({ error: '原密码不正确' });
+      }
+      if (String(newPassword || '').length < 6) return res.status(400).json({ error: '新密码至少 6 位' });
+      await pool.query('update users set pass_hash = $2 where uid = $1', [req.player.uid, hashPassword(newPassword)]);
+      res.json({ ok: true });
+    })().catch(next);
+  });
+});
+
+/* ---------------- 投注（必须登录） ---------------- */
+app.post('/api/bets', requirePlayer, async (req, res, next) => {
+  try {
+    const { ticket, items, stake, ret } = req.body || {};
+    if (!ticket || !Array.isArray(items) || !items.length) {
+      return res.status(400).json({ error: '投注单格式不正确' });
+    }
+    const amount = Number(stake);
+    if (!(amount > 0)) return res.status(400).json({ error: '投注金额不正确' });
+    const uid = req.player.uid;
+    const balance = req.player.balance;
+    if (amount > balance) return res.status(400).json({ error: '虚拟积分不足' });
+    const ins = await pool.query(
+      `insert into bets(ticket,client,items,stake,ret,status) values($1,$2,$3,$4,$5,'pending')
+       on conflict (ticket) do nothing returning id`,
+      [String(ticket).slice(0, 40), uid, JSON.stringify(items), amount, Number(ret || 0)]
+    );
+    if (!ins.rowCount) return res.json({ ok: true, ticket, balance, duplicated: true });
+    const upd = await pool.query('update users set balance = balance - $2, last_seen = now() where uid = $1 returning balance', [uid, amount]);
+    const after = Number(upd.rows[0].balance);
+    await writeLedger(uid, 'bet', -amount, after, String(ticket).slice(0, 40), '投注扣款');
+    res.json({ ok: true, ticket, balance: after });
+  } catch (e) { next(e); }
+});
+
+app.get('/api/my/bets', requirePlayer, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query('select ticket, items, stake, ret, status, created_at from bets where client = $1 order by id desc limit 60', [req.player.uid]);
+    res.json(rows.map((b) => ({
+      ticket: b.ticket, items: b.items, stake: Number(b.stake), ret: Number(b.ret),
+      status: b.status, createdAt: b.created_at,
+    })));
+  } catch (e) { next(e); }
+});
+
+app.get('/api/my/ledger', requirePlayer, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query('select id, kind, amount, balance, ref, remark, created_at from ledger where uid = $1 order by id desc limit 80', [req.player.uid]);
+    res.json(rows.map((r) => ({
+      id: r.id, kind: r.kind, amount: Number(r.amount),
+      balance: r.balance === null ? null : Number(r.balance),
+      ref: r.ref || '', remark: r.remark || '', createdAt: r.created_at,
+    })));
   } catch (e) { next(e); }
 });
 

@@ -64,6 +64,11 @@ create table if not exists users (
   last_seen timestamptz default now()
 );
 
+-- 真实账号体系：登录账号 + 密码哈希
+alter table users add column if not exists username text;
+alter table users add column if not exists pass_hash text;
+create unique index if not exists users_username_key on users (lower(username)) where username is not null;
+
 -- 账单 / 流水表
 create table if not exists ledger (
   id bigserial primary key,

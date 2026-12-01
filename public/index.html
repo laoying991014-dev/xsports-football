@@ -44,6 +44,7 @@ main{padding:14px 0 calc(var(--nav-h) + 40px)}
 .hnav a.on{color:#fff;background:var(--green-soft)}
 .hnav a:hover{color:#fff}
 .hact{margin-left:auto;display:flex;align-items:center;gap:7px}
+.hact .m-login{display:none}
 .icon-btn{width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.05);border:1px solid var(--line);
   display:grid;place-items:center;position:relative;flex:0 0 auto}
 .icon-btn:hover{background:rgba(255,255,255,.09)}
@@ -453,6 +454,7 @@ input.amtin:focus{border-color:rgba(0,200,120,.5)}
   .hd{gap:8px}
   .hact .btn-o{display:none}
   .hact .btn-p{display:none}
+  .hact .m-login{display:inline-flex}
   .lang{padding:0 9px;font-size:11px}
 }
 @media (max-width:900px){
@@ -510,8 +512,8 @@ input.amtin:focus{border-color:rgba(0,200,120,.5)}
 
 <script>
 /* =========================================================
-   休闲体育 · 足球赛事平台（单文件演示版）
-   数据为演示用示例数据；投注为虚拟积分模拟玩法
+   休闲体育 · 足球赛事平台（真实版）
+   账号、余额、投注、账单全部存在独立 Supabase 数据库
    ========================================================= */
 
 /* ---------------- 1. 状态与工具 ---------------- */
@@ -523,15 +525,84 @@ var state = {
   filter: 'all',
   slip: [],
   stake: 100,
-  balance: 128600,
+  balance: 0,
   bets: [],
-  user: { loggedIn: false, name: '体育玩家', acct: 'ID 88204517', level: 'VIP 3' },
+  ledger: [],
+  user: { loggedIn: false, uid: '', username: '', name: '', level: '' },
   tick: 0,
   admin: 'overview',
   authTab: 'login',
   authMode: 'phone'
 };
-var LSKEY = 'xsports_state_v1';
+var LSKEY = 'xsports_state_v2';
+
+function saveState(){
+  try{
+    localStorage.setItem(LSKEY, JSON.stringify({
+      lang: state.lang, slip: state.slip, stake: state.stake
+    }));
+  }catch(e){}
+}
+function loadState(){
+  try{
+    var raw = localStorage.getItem(LSKEY);
+    if(!raw) return;
+    var o = JSON.parse(raw);
+    if(o.lang) state.lang = o.lang;
+    if(Array.isArray(o.slip)) state.slip = o.slip;
+    if(typeof o.stake === 'number') state.stake = o.stake;
+  }catch(e){}
+}
+
+/* 服务端账号同步：登录态、余额、投注记录、账单 */
+function fmtStamp(v){
+  if(!v) return '';
+  var d = new Date(v);
+  function p(n){ return n < 10 ? '0' + n : '' + n; }
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function syncAccount(){
+  fetch('/api/auth/me', {credentials:'same-origin'}).then(function(r){ return r.json(); })
+    .then(function(d){
+      if(d && d.loggedIn){
+        state.user = {
+          loggedIn: true, uid: d.user.uid, username: d.user.username,
+          name: d.user.name || d.user.username, level: d.user.status === 'banned' ? L('已封禁','Banned') : L('正式会员','Member')
+        };
+        state.balance = d.user.balance;
+        loadMyBets();
+        loadMyLedger();
+      } else {
+        state.user = { loggedIn:false, uid:'', username:'', name:'', level:'' };
+        state.balance = 0;
+        state.bets = [];
+        state.ledger = [];
+      }
+      render();
+    })
+    .catch(function(){});
+}
+function loadMyBets(){
+  if(!state.user.loggedIn) return;
+  fetch('/api/my/bets', {credentials:'same-origin'}).then(function(r){ return r.ok ? r.json() : []; })
+    .then(function(rows){
+      state.bets = (rows || []).map(function(b){
+        return {
+          id: b.ticket, uid: state.user.uid, items: b.items || [], stake: b.stake, ret: b.ret,
+          time: fmtStamp(b.createdAt), status: b.status, result: b.status === 'won' ? '+' + b.ret : (b.status === 'lost' ? '0' : '—')
+        };
+      }).filter(function(b){
+        return b.items.length && MATCHES.some(function(m){ return m.id === b.items[0].mid; });
+      });
+      render();
+    }).catch(function(){});
+}
+function loadMyLedger(){
+  if(!state.user.loggedIn) return;
+  fetch('/api/my/ledger', {credentials:'same-origin'}).then(function(r){ return r.ok ? r.json() : []; })
+    .then(function(rows){ state.ledger = rows || []; render(); })
+    .catch(function(){});
+}
 
 /* 本站用户编号：自动生成并保存在本机，后台“用户管理”按此编号归档 */
 var CLIENT_ID = (function(){
@@ -542,51 +613,9 @@ var CLIENT_ID = (function(){
   }catch(e){ return 'U' + String(Date.now()).slice(-9); }
 })();
 
-/* 与服务端账务同步虚拟积分余额 */
-function syncAccount(){
-  try{
-    fetch('/api/me?uid=' + encodeURIComponent(CLIENT_ID))
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(d){
-        if(d && typeof d.balance === 'number' && d.balance !== state.balance){
-          state.balance = d.balance; saveState(); render();
-        }
-      }).catch(function(){});
-  }catch(e){}
-}
-
-function saveState(){
-  try{
-    localStorage.setItem(LSKEY, JSON.stringify({
-      lang: state.lang, balance: state.balance, bets: state.bets,
-      user: state.user, slip: state.slip, stake: state.stake
-    }));
-  }catch(e){}
-}
-function loadState(){
-  try{
-    var raw = localStorage.getItem(LSKEY);
-    if(!raw) return;
-    var o = JSON.parse(raw);
-    if(o.lang) state.lang = o.lang;
-    if(typeof o.balance === 'number') state.balance = o.balance;
-    if(Array.isArray(o.bets)) state.bets = o.bets;
-    if(o.user) state.user = o.user;
-    if(Array.isArray(o.slip)) state.slip = o.slip;
-    if(typeof o.stake === 'number') state.stake = o.stake;
-  }catch(e){}
-}
-
 function L(cn, en){ return state.lang === 'en' ? en : cn; }
 function n2(v){ return typeof v === 'number' ? v.toFixed(2) : v; }
 function money(v){ return Math.round(v).toLocaleString('en-US'); }
-
-/* ---------------- 后台管理员（演示级前端校验） ---------------- */
-var ADMIN_ACCOUNT = { user: 'admin', pass: 'admin888' };
-var ADMIN_SESSION_KEY = 'xsports_admin_v1';
-function adminAuthed(){
-  try{ return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1'; }catch(e){ return false; }
-}
 
 /* ---------------- 2. 数据 ---------------- */
 var TEAMS = {};
@@ -853,14 +882,16 @@ function renderHeader(){
       '<a href="#stats" data-act="go" data-to="stats" class="'+(r==='stats'?'on':'')+'">'+L('数据分析','Analysis')+'</a>'+
     '</nav>'+
     '<div class="hact">'+
-      '<button class="icon-btn" data-act="notice" aria-label="notice">'+
-        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7" stroke-linecap="round">'+
-        '<path d="M18 15.5V11a6 6 0 0 0-12 0v4.5L4.5 18h15L18 15.5z"/><path d="M9.5 20.5a2.6 2.6 0 0 0 5 0"/></svg>'+
-        '<span class="bdg">3</span></button>'+
       '<button class="lang" data-act="lang">'+(state.lang === 'cn' ? 'EN' : '中文')+'</button>'+
-      '<button class="btn btn-o" data-act="go" data-to="login">'+L('登录','Sign in')+'</button>'+
-      '<button class="btn btn-p" data-act="go" data-to="register">'+L('注册','Sign up')+'</button>'+
-      '<button class="icon-btn" data-act="go" data-to="me" aria-label="me">'+
+      (state.user.loggedIn
+        ? '<span class="pill" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid rgba(0,200,120,.35);background:rgba(0,200,120,.10);color:#5CF5B8;font-size:11.5px;font-weight:700">'+money(state.balance)+' '+L('积分','pts')+'</span>'+
+          '<button class="btn btn-o" data-act="go" data-to="me">'+ (state.user.name || state.user.username) +'</button>'+
+          '<button class="icon-btn" data-act="logout" aria-label="logout">'+
+            '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7" stroke-linecap="round"><path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="M15 8.5 19 12l-4 3.5M19 12H9"/></svg></button>'
+        : '<button class="btn btn-o" data-act="go" data-to="login">'+L('登录','Sign in')+'</button>'+
+          '<button class="btn btn-p" data-act="go" data-to="register">'+L('注册','Sign up')+'</button>'+
+          '<button class="btn btn-p m-login" data-act="go" data-to="login">'+L('登录','In')+'</button>')+
+      '<button class="icon-btn" data-act="go" data-to="'+(state.user.loggedIn ? 'me' : 'login')+'" aria-label="me">'+
         '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7" stroke-linecap="round">'+
         '<circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.4 3.5-5 7-5s6.2 1.6 7 5"/></svg></button>'+
     '</div></div></div></header>';
@@ -1037,9 +1068,9 @@ function renderHome(){
 
   /* 页脚说明 */
   html += '<footer style="margin-top:26px;padding:14px 0 6px;border-top:1px solid var(--line);font-size:11px;color:var(--t3);line-height:1.8">'+
-    L('本平台赛事资讯、比分与数据分析为演示用示例数据；投注为虚拟积分模拟玩法，不涉及真实货币交易与任何支付通道。',
-      'All fixtures, scores and analytics are demo sample data. Betting is a virtual-point simulation with no real money or payment channel involved.')+
-    L('球队徽标版权归各俱乐部所有，此处仅用于产品演示。数据存储于独立数据库，投注记录实时写入服务端。','Club crests are trademarks of their respective clubs, used for demonstration only.')+
+    L('赛事资讯、比分与分析数据由平台后台维护，实时同步自独立数据库；投注仅使用虚拟积分，不涉及真实货币交易与任何支付通道。',
+      'Fixtures, scores and analytics are maintained in the platform backend database. Bets use virtual points only, with no real money or payment channel involved.')+
+    L('球队徽标版权归各俱乐部所有，仅用于赛事展示。','Club crests are trademarks of their respective clubs, used for match display only.')+
     '<br><a href="/admin" target="_blank" style="color:#00C878">'+L('进入管理后台 →','Open admin console →')+'</a></footer>';
 
   html += '</div></main>';
@@ -1086,7 +1117,7 @@ function renderMatches(){
   }else{
     html += emptyBlock(L('该筛选条件暂无赛事','No matches for this filter'));
   }
-  html += '<div class="notice">'+L('所有赛事数据均为演示示例，实际运营需接入授权体育数据供应商。','All fixtures are demo data; production requires an authorised sports data feed.')+'</div>';
+  html += '<div class="notice">'+L('赛事与比分数据由平台后台维护，实时同步自独立数据库。','Fixtures and scores are maintained in the platform backend database.')+'</div>';
   html += '</div></main>';
   return html;
 }
@@ -1111,7 +1142,7 @@ function renderLive(){
     '<div class="list">'+live.map(function(m){ return matchCard(m); }).join('')+'</div></section>'+
     '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('今日已结束','Finished today')+'</h2></div>'+
     '<div class="list">'+ft.map(function(m){ return matchCard(m); }).join('')+'</div></section>'+
-    '<div class="notice">'+L('演示环境使用本地定时器模拟比赛分钟推进，未连接真实数据源。','Demo mode advances the clock locally; no live feed is connected.')+'</div>'+
+    '<div class="notice">'+L('分钟数在页面上按时间推进，最终比分以赛后官方结果为准。','Minutes advance in the page; final scores follow official results.')+'</div>'+
     '</div></main>';
   return html;
 }
@@ -1160,7 +1191,7 @@ function renderStats(){
   });
   html += '</div>';
 
-  html += '<div class="notice">'+L('统计口径：演示数据，仅用于界面展示。','Metrics are demo data for interface presentation only.')+'</div>';
+  html += '<div class="notice">'+L('统计口径：全部来自平台赛事数据库。','All metrics come from the platform database.')+'</div>';
   html += '</div></div></main>';
   return html;
 }
@@ -1237,7 +1268,7 @@ function renderDetail(){
     marketBlock(m, mkts, '1x2', 'ah', L('传统足球彩票','Traditional'))+
     marketBlock(m, mkts, 'goals', 'htft', L('进球玩法','Goals'))+
     marketBlock(m, mkts, 'ou', 'score', L('赛事数据玩法','Match data'))+
-    '<div class="notice">'+L('赔率为演示数据，实际业务需使用授权数据源并做合规审查。','Odds are demo data; production requires licensed feeds and compliance review.')+'</div>'+
+    '<div class="notice">'+L('赔率由管理后台统一设置，前台实时同步。','Odds are set in the admin console and synced to the site.')+'</div>'+
     '</section></div>';
 
   html += '</div></main>';
@@ -1272,7 +1303,7 @@ function paneMatch(m){
     [L('比赛状态','Status'), stateLabel(m)],
     [L('让球盘口','Handicap'), m.o.ahl],
     [L('大小球盘口','O/U line'), m.o.oul],
-    [L('数据来源','Feed'), L('演示数据','Demo feed')]
+    [L('数据来源','Feed'), L('平台数据库','Platform DB')]
   ];
   var html = '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('比赛信息','Match info')+'</h2></div>';
   info.forEach(function(r){
@@ -1478,7 +1509,7 @@ function renderBet(){
 
     html += '<div style="margin-top:14px"><button class="btn btn-p btn-lg" style="width:100%" data-act="openBet">'+L('确认投注','Confirm bet')+'</button>'+
       '<div style="font-size:10.5px;color:var(--t3);text-align:center;margin-top:8px;line-height:1.6">'+
-      L('模拟投注仅使用虚拟积分，不构成任何真实货币交易。','Simulated betting uses virtual points only; no real-money transaction.')+'</div></div>';
+      L('投注仅使用虚拟积分，不涉及任何真实货币交易。','Bets use virtual points only; no real-money transaction.')+'</div></div>';
   }
 
   /* 记录 */
@@ -1494,8 +1525,12 @@ function renderBet(){
       var mk = marketsFor(m)[first.mk];
       var p = null; mk.picks.forEach(function(x){ if(x.k===first.pk) p = x; });
       var stTag = b.status === 'pending' ? '<span class="tag y">'+L('待结算','Pending')+'</span>'
-        : (b.status === 'won' ? '<span class="tag g">'+L('已中奖','Won')+'</span>' : '<span class="tag r">'+L('未中奖','Lost')+'</span>');
-      var res = b.status === 'pending' ? '—' : ('<span style="font-family:Barlow">'+(b.status==='won'? '+'+money(b.ret) : '0')+'</span>');
+        : (b.status === 'won' ? '<span class="tag g">'+L('已中奖','Won')+'</span>'
+        : (b.status === 'void' ? '<span class="tag">'+L('已取消 · 退回本金','Void · refunded')+'</span>'
+        : '<span class="tag r">'+L('未中奖','Lost')+'</span>'));
+      var res = b.status === 'pending' ? '—'
+        : (b.status === 'won' ? '<span style="font-family:Barlow">+'+money(b.ret)+'</span>'
+        : (b.status === 'void' ? L('退回','Refunded') : '0'));
       html += '<div class="bcard"><div class="hd"><b>#'+b.id+'</b><span style="margin-left:auto">'+stTag+'</span></div>'+
         '<div class="m">'+tname(m.h)+' vs '+tname(m.a)+(b.items.length>1?'<span class="tag">+'+ (b.items.length-1) +'</span>':'')+'</div>'+
         '<div class="meta">'+lgName(m.lg)+' · '+L(mk.cn,mk.en)+' · '+(p?L(p.cn,p.en):'')+' @ '+n2(first.od)+' · '+ticketTypeOf(b)+'</div>'+
@@ -1513,6 +1548,11 @@ function renderBet(){
 }
 
 /* ---------------- 13. 视图：个人中心 ---------------- */
+function ledgerKindLabel(k){
+  var map = {recharge:L('充值','Recharge'), withdraw:L('提现','Withdraw'), adjust:L('调整','Adjust'),
+    bet:L('投注扣款','Bet'), payout:L('中奖派奖','Payout'), refund:L('退单返还','Refund')};
+  return map[k] || k;
+}
 function renderMe(){
   var u = state.user;
   var pending = state.bets.filter(function(b){ return b.status === 'pending'; }).length;
@@ -1520,380 +1560,172 @@ function renderMe(){
   var html = '<main><div class="wrap">';
 
   html += '<section class="profile"><div class="row">'+
-    '<div class="avatar">'+(u.loggedIn ? (state.lang==='en'?'PL':'体') : '?')+'</div>'+
-    '<div class="info"><b>'+(u.loggedIn ? u.name : L('未登录','Guest'))+'<span class="lvl">'+(u.loggedIn?u.level:'—')+'</span></b>'+
-      '<small>'+(u.loggedIn ? u.acct : L('登录后查看账户信息','Sign in to view your account'))+'</small></div>'+
+    '<div class="avatar">'+(u.loggedIn ? (u.name || u.username).slice(0,1) : '?')+'</div>'+
+    '<div class="info"><b>'+(u.loggedIn ? (u.name || u.username) : L('未登录','Guest'))+
+      (u.loggedIn ? '<span class="lvl">'+u.level+'</span>' : '')+'</b>'+
+      '<small>'+(u.loggedIn ? (L('账号','Account')+' '+u.username+' · '+L('编号','ID')+' '+u.uid) : L('登录后查看账户信息','Sign in to view your account'))+'</small></div>'+
     (u.loggedIn ? '<button class="btn btn-o" style="margin-left:auto" data-act="logout">'+L('退出','Sign out')+'</button>'
       : '<button class="btn btn-p" style="margin-left:auto" data-act="go" data-to="login">'+L('登录 / 注册','Sign in')+'</button>')+
     '</div>'+
     '<div class="balbox">'+
       '<div class="b"><small>'+L('账户余额','Balance')+'</small><b>'+money(state.balance)+'</b></div>'+
-      '<div class="b"><small>'+L('当前投注','Pending')+'</small><b>'+pending+'</b></div>'+
+      '<div class="b"><small>'+L('待结算','Pending')+'</small><b>'+pending+'</b></div>'+
       '<div class="b"><small>'+L('中奖记录','Won')+'</small><b>'+won+'</b></div>'+
     '</div></section>';
 
   html += '<div class="quad" style="margin-top:12px">'+
-    qi('充值',['Recharge'],'M12 4v16M4 12h16')+
-    qi('提现',['Withdraw'],'M12 20V4M4 12h16')+
-    qi('明细',['Statement'],'M5 4h14v16H5zM8 9h8M8 13h8')+
-    qi('客服',['Support'],'M4 12a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2h-2M4 12v4a2 2 0 0 0 2 2')+
+    qi('充值','Recharge', 'M12 4v16M4 12h16', 'goRecharge')+
+    qi('账单明细','Statement', 'M5 4h14v16H5zM8 9h8M8 13h8', 'openLedger')+
+    qi('玩法说明','Rules', 'M12 16v-4M12 8.5v.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'openFaq')+
+    qi('修改密码','Password', 'M6 10V8a6 6 0 0 1 12 0v2M5 10h14v10H5z', 'openPwd')+
     '</div>';
 
-  var acct = [
-    [L('账户余额','Balance'), money(state.balance)+' '+L('积分','pts')],
-    [L('充值记录','Deposits'), '3 '+L('笔','records')],
-    [L('提现记录','Withdrawals'), '1 '+L('笔','records')],
-    [L('交易明细','Transactions'), '12 '+L('笔','records')]
-  ];
-  html += '<div class="card" style="margin-top:12px"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('账户管理','Account')+'</h2></div>';
-  acct.forEach(function(r){
-    html += '<div class="mrow" data-act="notice"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/></svg></div>'+
-      '<div class="tx"><b>'+r[0]+'</b></div><div class="rt">'+r[1]+' <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div></div>';
-  });
-  html += '</div>';
+  html += '<div class="card" style="margin-top:12px"><div class="sec-h" style="margin-bottom:6px"><span class="bar"></span><h2 style="font-size:14px">'+L('账户管理','Account')+'</h2></div>'+
+    '<div class="mrow" data-act="openLedger"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/></svg></div>'+
+      '<div class="tx"><b>'+L('账户余额','Balance')+'</b></div><div class="rt">'+money(state.balance)+' '+L('积分','pts')+'</div></div>'+
+    '<div class="mrow" data-act="openLedger"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/></svg></div>'+
+      '<div class="tx"><b>'+L('账单流水','Ledger')+'</b></div><div class="rt">'+state.ledger.length+' '+L('笔','records')+'</div></div>'+
+    '<div class="mrow" data-act="openPwd"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><path d="M6 10V8a6 6 0 0 1 12 0v2"/><rect x="5" y="10" width="14" height="10" rx="2.5"/></svg></div>'+
+      '<div class="tx"><b>'+L('登录密码','Password')+'</b></div><div class="rt">'+L('可修改','Editable')+'</div></div>'+
+    '</div>';
+
+  if(state.ledger.length){
+    html += '<div class="card"><div class="sec-h" style="margin-bottom:6px"><span class="bar"></span><h2 style="font-size:14px">'+L('最近账单','Recent ledger')+'</h2>'+
+      '<span class="cnt" data-act="openLedger" style="cursor:pointer">'+L('全部','All')+'</span></div>'+
+      state.ledger.slice(0, 5).map(function(r){
+        return '<div class="mrow"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 9.5h16"/></svg></div>'+
+          '<div class="tx"><b>'+ledgerKindLabel(r.kind)+'</b><small>'+fmtStamp(r.createdAt)+(r.ref?' · '+r.ref:'')+'</small></div>'+
+          '<div class="rt" style="color:'+(r.amount>=0?'#5CF5B8':'#FF808C')+'">'+(r.amount>=0?'+':'')+money(r.amount)+'</div></div>';
+      }).join('')+'</div>';
+  }
 
   html += '<div class="card"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('投注管理','Betting')+'</h2></div>';
   [[L('当前投注','Pending bets'), pending],[L('历史投注','All bets'), state.bets.length],[L('已结算订单','Settled'), state.bets.length-pending],[L('中奖记录','Wins'), won]].forEach(function(r){
     html += '<div class="mrow" data-act="go" data-to="bet"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><rect x="3.5" y="6" width="17" height="12" rx="2.4"/><path d="M3.5 10.5h17"/></svg></div>'+
-      '<div class="tx"><b>'+r[0]+'</b></div><div class="rt">'+r[1]+' <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div></div>';
+      '<div class="tx"><b>'+r[0]+'</b></div><div class="rt">'+r[1]+' </div></div>';
   });
   html += '</div>';
 
-  html += '<div class="card"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('账户安全','Security')+'</h2></div>';
-  [[L('修改登录密码','Change password'),L('已设置','Set')],[L('手机号绑定','Phone binding'),'+95 9** *** 821'],
-   [L('登录设备管理','Devices'),'2 '+L('台','devices')],[L('实名认证','Identity verification'),L('未认证','Not verified')],
-   [L('账户安全设置','Security settings'),'']].forEach(function(r){
-    html += '<div class="mrow" data-act="notice"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><path d="M6 10V8a6 6 0 0 1 12 0v2"/><rect x="5" y="10" width="14" height="10" rx="2.5"/></svg></div>'+
-      '<div class="tx"><b>'+r[0]+'</b></div><div class="rt">'+r[1]+' <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div></div>';
-  });
-  html += '</div>';
-
-  html += '<div class="card"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('客服中心','Support')+'</h2></div>';
-  [[L('在线客服','Live chat'),'24/7'],[L('常见问题','FAQ'),''],[L('账户问题反馈','Account feedback'),''],[L('联系客服','Contact us'),'support@leisure-sports.demo']].forEach(function(r){
-    html += '<div class="mrow" data-act="notice"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 16v-4M12 8.5v.5"/></svg></div>'+
-      '<div class="tx"><b>'+r[0]+'</b></div><div class="rt" style="font-size:11px">'+r[1]+'</div></div>';
-  });
-  html += '</div>';
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('客服与帮助','Support')+'</h2></div>'+
+    '<div class="mrow" data-act="openFaq"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 16v-4M12 8.5v.5"/></svg></div>'+
+      '<div class="tx"><b>'+L('常见问题','FAQ')+'</b><small>'+L('投注规则 / 结算 / 积分来源','Betting rules · settlement · points')+'</small></div>'+
+      '<div class="rt">›</div></div>'+
+    '<div class="mrow" data-act="goRecharge"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><path d="M12 5v14M5 12h14"/></svg></div>'+
+      '<div class="tx"><b>'+L('申请充值','Top up request')+'</b><small>'+L('由平台管理员在后台记账发放','Issued by admins from the console')+'</small></div>'+
+      '<div class="rt">›</div></div>'+
+    '</div>';
 
   html += '<div class="card"><div class="mrow" style="border:0;padding:2px 0"><div class="tx"><b>'+L('语言设置','Language')+'</b><small>'+L('随时切换界面语言','Switch interface language anytime')+'</small></div>'+
     '<div class="rt"><div class="seg"><button class="'+(state.lang==='cn'?'on':'')+'" data-act="setLang" data-v="cn">简体中文</button><button class="'+(state.lang==='en'?'on':'')+'" data-act="setLang" data-v="en">English</button></div></div></div></div>';
 
   html += '<div class="card" style="display:flex;align-items:center;gap:10px;justify-content:space-between">'+
-    '<div><b style="font-size:13px">'+L('管理后台','Admin console')+'</b><div style="font-size:10.5px;color:var(--t3)">'+L('赛事 / 用户 / 订单 / 财务 / 客服','Matches · Users · Orders · Finance')+'</div></div>'+
-    '<button class="btn btn-o" href="/admin" target="_blank">'+L('进入','Open')+'</button></div>';
+    '<div><b style="font-size:13px">'+L('管理后台','Admin console')+'</b><div style="font-size:10.5px;color:var(--t3)">'+L('赛事 / 用户 / 投注 / 账单','Matches · Users · Bets · Ledger')+'</div></div>'+
+    '<a class="btn btn-o" href="/admin" target="_blank" style="text-decoration:none">'+L('进入','Open')+'</a></div>';
 
-  html += '<div class="notice" style="padding-bottom:10px">'+L('演示账户：余额与订单保存在本机浏览器，仅用于功能演示。','Demo account: balance and orders are stored in your browser for demonstration only.')+'</div>';
+  html += '<div class="notice" style="padding-bottom:10px">'+L('账号、余额、投注与账单均保存在平台服务器数据库，换设备登录数据一致。','Your account, balance, bets and ledger are stored on the server and follow you across devices.')+'</div>';
   html += '</div></main>';
   return html;
 }
 
-function qi(cn, en, path){
-  return '<div class="qi" data-act="notice"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00C878" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></span>'+
+function qi(cn, en, path, act){
+  return '<div class="qi" data-act="'+(act||'openFaq')+'"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00C878" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></span>'+
     L(cn,en)+'</div>';
+}
+/* 账单明细弹层 */
+function openLedgerSheet(){
+  if(!state.user.loggedIn){ toast(L('请先登录','Please sign in')); go('login'); return; }
+  var rows = state.ledger.length ? state.ledger.map(function(r){
+    return '<div class="sumrow"><span>'+ledgerKindLabel(r.kind)+'<br><small style="color:var(--t3);font-size:9.5px">'+fmtStamp(r.createdAt)+(r.ref?' · '+r.ref:'')+'</small></span>'+
+      '<b style="color:'+(r.amount>=0?'#5CF5B8':'#FF808C')+'">'+(r.amount>=0?'+':'')+money(r.amount)+'</b></div>';
+  }).join('') : '<div style="color:var(--t3);font-size:12px;padding:10px 0">'+L('暂无账单记录','No ledger entries yet')+'</div>';
+  var html = '<div class="sheet"><div class="sheet-b"><b style="font-size:15px">'+L('账单明细','Ledger')+'</b>'+
+    '<div style="font-size:11px;color:var(--t3);margin:6px 0 12px">'+L('当前余额','Balance')+' '+money(state.balance)+' '+L('积分','pts')+'</div>'+
+    rows+'</div><div class="sheet-f" style="display:flex"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('关闭','Close')+'</button></div></div>';
+  openModal(html);
+}
+
+/* 常见问题弹层 */
+function openFaqSheet(){
+  var items = [
+    [L('怎么开始投注？','How do I bet?'), L('注册登录后，在比赛详情里选玩法，加入投注单，输入积分金额确认投注。未登录不能投注。','Sign up, pick a market, add to slip, then confirm with points. You must be signed in.')],
+    [L('积分从哪里来？','Where do points come from?'), L('注册即赠送 100,000 虚拟积分；需要更多可向平台管理员申请充值（后台记账）。积分不可兑换现金。','Each new account gets 100,000 virtual points. Admins can top up from the console. Points are not cashable.')],
+    [L('中奖什么时候到账？','When is a win paid?'), L('赛事结束由管理员在后台标记中奖，奖金自动入账并生成账单流水；取消赛事会退回本金。','Admins settle tickets after matches; winnings are credited automatically and logged. Void matches refund the stake.')],
+    [L('换设备后数据还在吗？','Is my data kept on other devices?'), L('账号、余额、投注、账单都存在平台数据库，用同一账号登录即可看到。','Everything is stored server-side; sign in with the same account anywhere.')]
+  ];
+  var html = '<div class="sheet"><div class="sheet-b"><b style="font-size:15px">'+L('常见问题','FAQ')+'</b>'+
+    items.map(function(it){
+      return '<div style="margin-top:12px"><b style="font-size:12.5px;color:#EAF0F8">'+it[0]+'</b>'+
+        '<div style="font-size:11px;color:#93A3B8;line-height:1.75;margin-top:4px">'+it[1]+'</div></div>';
+    }).join('')+'</div><div class="sheet-f" style="display:flex"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('我知道了','Got it')+'</button></div></div>';
+  openModal(html);
+}
+
+/* 修改密码弹层 */
+function openPwdSheet(){
+  if(!state.user.loggedIn){ toast(L('请先登录','Please sign in')); go('login'); return; }
+  var html = '<div class="sheet"><div class="sheet-b"><b style="font-size:15px">'+L('修改登录密码','Change password')+'</b>'+
+    '<div class="field" style="margin-top:12px"><label>'+L('原密码','Current password')+'</label><div class="bi"><input id="pOld" type="password"></div></div>'+
+    '<div class="field"><label>'+L('新密码（至少 6 位）','New password (6+ chars)')+'</label><div class="bi"><input id="pNew" type="password"></div></div>'+
+    '<div style="color:#FF808C;font-size:11.5px;min-height:16px" id="pErr"></div></div>'+
+    '<div class="sheet-f" style="display:flex;gap:8px"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('取消','Cancel')+'</button>'+
+    '<button class="btn btn-p btn-lg" style="flex:1.2" data-act="savePwd">'+L('保存','Save')+'</button></div></div>';
+  openModal(html);
+}
+function savePwd(){
+  var o = document.getElementById('pOld'), n = document.getElementById('pNew');
+  var err = document.getElementById('pErr');
+  if(!o.value || !n.value){ err.textContent = L('请填写完整','Fill in both fields'); return; }
+  fetch('/api/auth/password', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({oldPassword:o.value, newPassword:n.value})})
+    .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+    .then(function(x){
+      if(!x.ok){ err.textContent = x.d.error || L('修改失败','Failed'); return; }
+      closeModal(); toast(L('密码已更新','Password updated'));
+    }).catch(function(){ err.textContent = L('网络错误，请重试','Network error'); });
 }
 
 /* ---------------- 14. 视图：登录 / 注册 ---------------- */
 function renderAuth(isReg){
   state.authTab = isReg ? 'reg' : 'login';
-  var isPhone = state.authMode === 'phone';
   var html = '<main><div class="wrap"><div class="auth">'+
     '<div class="card" style="padding:18px">'+
     '<div class="auth-hd"><b>'+(isReg?L('创建账户','Create account'):L('欢迎回来','Welcome back'))+'</b>'+
-    '<small>'+L('休闲体育 · 足球赛事数据平台','Leisure Sports · Football data platform')+'</small></div>'+
+    '<small>'+L('登录后即可用虚拟积分投注','Sign in to bet with virtual points')+'</small></div>'+
     '<div class="subtabs" style="margin-bottom:14px">'+
       '<button class="'+(isReg?'':'on')+'" data-act="go" data-to="login">'+L('登录','Sign in')+'</button>'+
       '<button class="'+(isReg?'on':'')+'" data-act="go" data-to="register">'+L('注册','Sign up')+'</button>'+
     '</div>'+
-    '<div class="seg" style="width:100%;display:flex;margin-bottom:14px">'+
-      '<button class="'+(isPhone?'on':'')+'" style="flex:1" data-act="authMode" data-v="phone">'+L('手机号','Phone')+'</button>'+
-      '<button class="'+(!isPhone?'on':'')+'" style="flex:1" data-act="authMode" data-v="email">'+L('邮箱','Email')+'</button>'+
-    '</div>'+
-    '<div class="field"><label>'+(isPhone?L('手机号','Phone number'):L('邮箱地址','Email address'))+'</label>'+
-    '<div class="bi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10 18h4"/></svg>'+
-    '<input id="fAcct" placeholder="'+(isPhone?'09 0000 0000':'name@example.com')+'"></div></div>'+
-    '<div class="field"><label>'+(isReg?L('登录密码','Password'):L('密码','Password'))+'</label>'+
+    '<div class="field"><label>'+L('登录账号','Account')+'</label>'+
+    '<div class="bi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.4 3.5-5 7-5s6.2 1.6 7 5"/></svg>'+
+    '<input id="fAcct" autocomplete="username" placeholder="'+L('4-20 位字母 / 数字 / 下划线','4-20 letters, digits or _')+'"></div></div>'+
+    (isReg ? '<div class="field"><label>'+L('昵称（选填）','Nickname (optional)')+'</label>'+
+      '<div class="bi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><path d="M4 20c1-3.6 4-5.4 8-5.4s7 1.8 8 5.4"/><circle cx="12" cy="7" r="3.4"/></svg>'+
+      '<input id="fNick" placeholder="'+L('显示在账户页的名字','Shown on your account')+'"></div></div>' : '')+
+    '<div class="field"><label>'+L('密码','Password')+'</label>'+
     '<div class="bi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V8a4 4 0 0 1 8 0v2"/></svg>'+
-    '<input id="fPwd" type="password" placeholder="'+L('请输入密码','Enter password')+'"></div></div>'+
+    '<input id="fPwd" type="password" autocomplete="current-password" placeholder="'+L('至少 6 位','6 characters or more')+'"></div></div>'+
     (isReg ? '<div class="field"><label>'+L('确认密码','Confirm password')+'</label><div class="bi">'+
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'+
       '<input id="fPwd2" type="password" placeholder="'+L('再次输入密码','Repeat password')+'"></div></div>' : '')+
-    '<div class="field"><label>'+L('验证码','Verification code')+'</label><div class="bi">'+
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h3M8 13h8"/></svg>'+
-      '<input id="fCode" placeholder="'+L('6 位验证码','6-digit code')+'"><button class="code" data-act="sendCode">'+L('获取验证码','Get code')+'</button></div></div>'+
-    '<div class="chk '+(state.remember?'on':'')+'" data-act="remember"><i>'+(state.remember?'✓':'')+'</i>'+
-      '<span>'+L('记住登录状态','Remember me')+'</span>'+
-      '<span style="margin-left:auto;color:#00C878" data-act="notice">'+(isReg?L('服务条款','Terms'):L('忘记密码','Forgot password'))+'</span></div>'+
+    '<div id="authErr" style="color:#FF808C;font-size:11.5px;min-height:16px;margin:2px 0 8px"></div>'+
     '<button class="btn btn-p btn-lg" style="width:100%" data-act="submitAuth">'+(isReg?L('立即注册','Create account'):L('登录','Sign in'))+'</button>'+
-    '<div style="font-size:10px;color:var(--t3);line-height:1.7;margin-top:12px;text-align:center">'+
-      L('演示环境不做真实账号校验。涉及真钱投注的运营需完成年龄验证、身份验证及地区限制等合规要求。',
-        'Demo mode performs no real authentication. Real-money operation requires age, identity and jurisdiction checks.')+'</div>'+
+    '<div style="font-size:10.5px;color:var(--t3);line-height:1.7;margin-top:12px;text-align:center">'+
+      L('新注册账号赠送 100,000 虚拟积分体验金；投注仅使用虚拟积分，不涉及真实货币。',
+        'New accounts start with 100,000 virtual points; no real money is involved.')+'</div>'+
     '</div></div></div></main>';
   return html;
 }
 
-/* ---------------- 15. 视图：管理后台 ---------------- */
-var ADMIN_NAV = [
-  ['overview','数据总览','Overview'],
-  ['users','用户管理','Users'],
-  ['matches','赛事管理','Matches'],
-  ['data','数据管理','Data'],
-  ['odds','赔率管理','Odds'],
-  ['orders','订单管理','Orders'],
-  ['finance','财务管理','Finance'],
-  ['service','客服管理','Support'],
-  ['settings','系统设置','Settings']
-];
-var A_USERS = [
-  ['U88204517','体育玩家','09***821','VIP 3','正常','126','2026-03-12'],
-  ['U88204518','阿森纳球迷','09***334','VIP 1','正常','42','2026-05-04'],
-  ['U88204519','南坎夜猫','09***901','普通','冻结','18','2026-06-11'],
-  ['U88204520','绿茵场老李','09***772','VIP 2','正常','87','2026-04-02'],
-  ['U88204521','曼城小将','09***110','普通','正常','9','2026-10-21'],
-  ['U88204522','数据控','09***556','VIP 2','正常','233','2026-02-18'],
-  ['U88204523','梅西时代','09***204','普通','未激活','0','2026-11-02'],
-  ['U88204524','凌晨看球','09***883','VIP 1','正常','51','2026-07-30']
-];
-var A_ORDERS = [
-  ['TY20261201-0182','U88204517','曼城 vs 阿森纳','胜平负 · 主胜','1,000','2026-12-01 09:12','待结算','—'],
-  ['TY20261201-0181','U88204522','皇马 vs 巴萨','大小球 · 大球 3/3.5','500','2026-12-01 08:55','待结算','—'],
-  ['TY20261201-0180','U88204518','利物浦 vs 切尔西','亚洲让球 · 主 -0.75','200','2026-12-01 08:40','待结算','—'],
-  ['TY20261130-0179','U88204520','拜仁 vs 多特','总进球数 · 5 球','300','2026-11-30 21:12','已结算','未中奖'],
-  ['TY20261130-0178','U88204517','国际米兰 vs AC米兰','胜平负 · 主胜','800','2026-11-30 21:05','已结算','中奖 1,720'],
-  ['TY20261130-0177','U88204521','里昂 vs 摩纳哥','比分 · 1:1','100','2026-11-30 20:48','已结算','中奖 660']
-];
-
-var A_ICONS = {
-  overview:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
-  users:'<circle cx="12" cy="8" r="3.2"/><path d="M5 20c.8-3.4 3.5-5 7-5s6.2 1.6 7 5"/>',
-  matches:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.6l3.5 2.5-1.3 4.2h-4.4L8.5 10.1z"/>',
-  data:'<path d="M4 20V9M10 20V4M16 20V12M22 20V7"/>',
-  odds:'<path d="M4 17l5-6 4 3 7-9"/><circle cx="20" cy="5" r="1.4"/>',
-  orders:'<rect x="3.5" y="6" width="17" height="12" rx="2.4"/><path d="M3.5 10.5h17M7 15.5h3"/>',
-  finance:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M8.8 14.2c.6 1 2.4 1.4 3.2 1.4 1.7 0 3-.8 3-2 0-2.6-6-1.4-6-4 0-1.2 1.3-2 3-2 .9 0 2.6.4 3.2 1.4"/>',
-  service:'<circle cx="12" cy="12" r="8.5"/><path d="M12 16.2v-4.4M12 8.4v.4"/>',
-  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3.6v2M12 18.4v2M3.6 12h2M18.4 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18"/>'
-};
-
-/* 管理后台登录页 */
-function adminLoginView(){
-  return '<div class="admin-auth"><main><div class="wrap" style="max-width:430px;padding-top:34px">'+
-    '<div class="card" style="padding:22px 18px">'+
-    '<div class="auth-hd"><b>'+L('管理后台登录','Admin sign in')+'</b>'+
-    '<small>'+L('休闲体育 · 运营控制台 · 仅授权人员可用','LEISURE SPORTS · ADMIN CONSOLE · AUTHORISED STAFF ONLY')+'</small></div>'+
-    '<div class="field"><label>'+L('管理员账号','Admin account')+'</label><div class="bi">'+
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c1-3.4 3.8-5.2 7.2-5.2s6.2 1.8 7.2 5.2"/></svg>'+
-      '<input id="fAdminUser" autocomplete="off" spellcheck="false" placeholder="admin"></div></div>'+
-    '<div class="field"><label>'+L('登录密码','Password')+'</label><div class="bi">'+
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6E85" stroke-width="1.7"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V8a4 4 0 0 1 8 0v2"/></svg>'+
-      '<input id="fAdminPwd" type="password" placeholder="'+L('请输入密码','Enter password')+'"></div></div>'+
-    '<button class="btn btn-p btn-lg" style="width:100%;margin-top:2px" data-act="adminLogin">'+L('登录后台','Sign in')+'</button>'+
-    '<div class="notice" style="margin-top:14px;padding:12px 0 0;border-top:1px solid var(--line);border-bottom:0">'+
-      L('演示环境：管理员账号密码在浏览器端校验，未接入服务端鉴权；正式运营请改为服务端登录、会话与权限控制。',
-        'Demo mode: credentials are checked in the browser only. Production requires server-side auth, sessions and permissions.')+'</div>'+
-    '<div style="text-align:center;margin-top:8px"><a data-act="go" data-to="home" style="color:#00C878;font-size:12px;text-decoration:none">'+L('← 返回前台','← Back to app')+'</a></div>'+
-    '</div></div></main></div>';
-}
-
+/* ---------------- 15. 管理后台入口（真实后台在 /admin） ---------------- */
 function renderAdmin(){
-  if(!adminAuthed()) return adminLoginView();
-  var html = '<div class="admin">';
-  html += '<aside class="a-side"><div class="lg">'+logoMark(30)+'<span><b>'+L('休闲体育','LEISURE')+'</b><small>ADMIN CONSOLE</small></span></div>'+
-    '<div class="a-nav">';
-  ADMIN_NAV.forEach(function(n){
-    var on = state.admin === n[0];
-    html += '<button class="'+(on?'on':'')+'" data-act="adminNav" data-k="'+n[0]+'">'+
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="'+(on?'#00C878':'#5F6E85')+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+(A_ICONS[n[0]]||'')+'</svg>'+
-      '<span>'+L(n[1],n[2])+'</span></button>';
-  });
-  html += '</div><div style="margin-top:18px;padding:10px;border-radius:10px;background:rgba(0,200,120,.08);border:1px solid rgba(0,200,120,.2);font-size:10.5px;color:var(--t3);line-height:1.6">'+
-    L('系统运行正常<br>数据接口 · 演示模式','System healthy<br>Data feed · demo mode')+'</div></aside>';
-
-  html += '<div class="a-main"><div class="a-top">'+
-    '<div class="crumb">'+L('管理后台','Admin')+' / <b>'+adminTitle()+'</b></div>'+
-    '<div class="sp"><span class="tag g">'+L('演示数据','DEMO')+'</span>'+
-    '<button class="btn btn-o" data-act="go" data-to="home">'+L('返回前台','Back to app')+'</button>'+
-    '<button class="btn btn-o" data-act="adminLogout">'+L('退出登录','Sign out')+'</button>'+
-    '<div class="avatar" style="width:32px;height:32px;border-radius:9px;font-size:12px">'+ADMIN_ACCOUNT.user.charAt(0).toUpperCase()+'</div></div>'+
-    '</div><div class="a-body">';
-
-  html += '<div class="a-navm">';
-  ADMIN_NAV.forEach(function(n){
-    html += '<button class="'+(state.admin===n[0]?'on':'')+'" data-act="adminNav" data-k="'+n[0]+'">'+L(n[1],n[2])+'</button>';
-  });
-  html += '</div>';
-
-  if(state.admin === 'overview') html += adminOverview();
-  else if(state.admin === 'users') html += adminUsers();
-  else if(state.admin === 'matches') html += adminMatches();
-  else if(state.admin === 'data') html += adminData();
-  else if(state.admin === 'odds') html += adminOdds();
-  else if(state.admin === 'orders') html += adminOrders();
-  else if(state.admin === 'finance') html += adminFinance();
-  else if(state.admin === 'service') html += adminService();
-  else html += adminSettings();
-
-  html += '</div></div></div>';
-  return html;
-}
-function adminTitle(){
-  for(var i=0;i<ADMIN_NAV.length;i++){ if(ADMIN_NAV[i][0] === state.admin) return L(ADMIN_NAV[i][1], ADMIN_NAV[i][2]); }
-  return L('数据总览','Overview');
-}
-function kpi(label, value, delta){
-  return '<div class="kpi"><small>'+label+'</small><b>'+value+'</b>'+(delta?'<div class="dt">'+delta+'</div>':'')+'</div>';
-}
-function adminOverview(){
-  var html = '<div class="kpis">'+
-    kpi(L('用户总数','Total users'),'18,420','<em>+6.2%</em> '+L('环比','MoM'))+
-    kpi(L('今日新增','New today'),'128','<em>+12.5%</em>')+
-    kpi(L('活跃用户','Active users'),'5,860','<em>31.8%</em> '+L('活跃率','rate'))+
-    kpi(L('赛事总数','Fixtures'),'19','9 '+L('个联赛','leagues'))+
-    kpi(L('进行中比赛','Live now'),'5','<em>实时</em>')+
-    kpi(L('今日订单','Orders today'),'286','<em>96.4%</em> '+L('成功','success'))+
-    '</div>';
-
-  html += '<div class="panel"><div class="panel-h"><b>'+L('近 7 日投注趋势','7-day betting trend')+'</b><span class="sp">'+L('单位：订单数','Unit: orders')+'</span></div>'+
-    '<div class="chart">'+[62,74,58,91,86,112,128].map(function(v,i){
-      var days = state.lang==='en'?['M','T','W','T','F','S','S']:['一','二','三','四','五','六','日'];
-      return '<div class="col"><i style="height:'+(v/128*100)+'%"></i><small>'+days[i]+'</small></div>';
-    }).join('')+'</div></div>';
-
-  html += '<div class="panel"><div class="panel-h"><b>'+L('系统运行状态','System status')+'</b><span class="sp">'+L('正常','Healthy')+'</span></div>'+
-    [['API '+L('响应','latency'),'86 ms',96],['WebSocket '+L('连接','connections'),'3,412',78],['CPU','32%',32],['Redis '+L('命中率','hit rate'),'98.6%',99]].map(function(r){
-      return '<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--t2);margin-bottom:4px"><span>'+r[0]+'</span><span class="num" style="color:#5CF5B8">'+r[1]+'</span></div>'+
-        '<div class="barwrap"><i class="l" style="width:'+r[2]+'%"></i></div></div>';
-    }).join('')+'</div>';
-
-  html += '<div class="panel"><div class="panel-h"><b>'+L('最新订单','Latest orders')+'</b><span class="sp">'+L('近 1 小时','last hour')+'</span></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('编号','Ticket')+'</th><th>'+L('用户','User')+'</th><th>'+L('赛事','Match')+'</th><th>'+L('金额','Stake')+'</th><th>'+L('状态','Status')+'</th></tr></thead><tbody>'+
-    A_ORDERS.slice(0,5).map(function(o){
-      var tag = o[6]==='待结算'?'<span class="tag y">'+L('待结算','Pending')+'</span>':'<span class="tag g">'+L('已结算','Settled')+'</span>';
-      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+o[0]+'</b></td><td>'+o[1]+'</td><td>'+o[2]+'</td><td><b style="font-family:Barlow">'+o[4]+'</b></td><td>'+tag+'</td></tr>';
-    }).join('')+'</tbody></table></div></div>';
-  return html;
-}
-function adminUsers(){
-  return '<div class="panel"><div class="panel-h"><b>'+L('用户列表','User list')+'</b><span class="sp">'+L('共 18,420 人','18,420 users')+'</span></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('用户编号','ID')+'</th><th>'+L('昵称','Nickname')+'</th><th>'+L('手机号','Phone')+'</th><th>'+L('等级','Level')+'</th><th>'+L('投注数','Bets')+'</th><th>'+L('状态','Status')+'</th><th>'+L('注册时间','Registered')+'</th><th>'+L('操作','Action')+'</th></tr></thead><tbody>'+
-    A_USERS.map(function(u){
-      var st = u[4]==='正常'?'<span class="tag g">'+L('正常','Active')+'</span>':(u[4]==='冻结'?'<span class="tag r">'+L('冻结','Frozen')+'</span>':'<span class="tag y">'+L('未激活','Inactive')+'</span>');
-      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+u[0]+'</b></td><td><b>'+u[1]+'</b></td><td>'+u[2]+'</td><td>'+u[3]+'</td><td>'+u[5]+'</td><td>'+st+'</td><td>'+u[6]+'</td>'+
-        '<td><span class="tag b">'+L('详情','Detail')+'</span></td></tr>';
-    }).join('')+'</tbody></table></div></div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('权限与登录记录','Roles & login logs')+'</b></div>'+
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">'+
-    [[L('普通用户','Standard'),'17,806'],[L('VIP 用户','VIP'),'542'],[L('客服管理员','Support admin'),'6'],[L('系统管理员','System admin'),'3']].map(function(r){
-      return '<div style="padding:11px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid var(--line)"><small style="font-size:11px;color:var(--t3)">'+r[0]+'</small><b style="display:block;font-family:Barlow;font-size:19px;margin-top:3px">'+r[1]+'</b></div>';
-    }).join('')+'</div></div>';
-}
-function adminMatches(){
-  return '<div class="panel"><div class="panel-h"><b>'+L('赛事列表','Fixture list')+'</b><span class="sp">'+MATCHES.length+' '+L('场','matches')+'</span></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('编号','ID')+'</th><th>'+L('联赛','League')+'</th><th>'+L('主队','Home')+'</th><th>'+L('客队','Away')+'</th><th>'+L('比分','Score')+'</th><th>'+L('开赛','Kick-off')+'</th><th>'+L('状态','Status')+'</th></tr></thead><tbody>'+
-    MATCHES.map(function(m){
-      var st = m.st==='live'?'<span class="tag r">'+L('进行中','Live')+'</span>':(m.st==='up'?'<span class="tag">'+L('未开始','Upcoming')+'</span>':'<span class="tag g">'+L('已结束','FT')+'</span>');
-      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+m.id+'</b></td><td>'+lgName(m.lg)+'</td><td>'+tname(m.h)+'</td><td>'+tname(m.a)+'</td>'+
-        '<td><b style="font-family:Barlow">'+(m.sc?m.sc[0]+' : '+m.sc[1]:'—')+'</b></td><td>'+dayLabel(m.day)+' '+m.time+'</td><td>'+st+'</td></tr>';
-    }).join('')+'</tbody></table></div></div>';
-}
-function adminData(){
-  return '<div class="panel"><div class="panel-h"><b>'+L('球队资料','Team profiles')+'</b><span class="sp">'+
-    L('队徽自动识别 '+Object.keys(TEAM_LOGO).length+'/'+Object.keys(TEAMS).length+' 支','Crests auto-matched '+Object.keys(TEAM_LOGO).length+'/'+Object.keys(TEAMS).length)+'</span></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('球队','Team')+'</th><th>'+L('缩写','Code')+'</th><th>'+L('近期战绩','Form')+'</th><th>'+L('进球','GF')+'</th><th>'+L('失球','GA')+'</th><th>'+L('联赛排名','Rank')+'</th></tr></thead><tbody>'+
-    ['MCI','ARS','LIV','RMA','BAR','INT','BAY','PSG'].map(function(id,i){
-      return '<tr><td><div style="display:flex;align-items:center;gap:7px">'+crest(id,20)+'<b>'+tname(id)+'</b></div></td><td>'+TEAMS[id].ab+'</td>'+
-        '<td>'+formFor(id).join(' ')+'</td><td><b style="font-family:Barlow">'+(30+i)+'</b></td><td>'+(14+i)+'</td><td>'+(i+1)+'</td></tr>';
-    }).join('')+'</tbody></table></div></div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('实时比分接口','Live score feed')+'</b><span class="sp">'+L('授权数据源','Licensed provider')+'</span></div>'+
-    [['WebSocket '+L('通道','channel'),'connected','#5CF5B8'],['HTTP '+L('轮询','polling'),'3s','#8FB6FF'],[''+L('最后同步','Last sync'),L('刚刚','just now'),'#5CF5B8'],[''+L('数据延迟','Latency'),'1.2s','#FFC65C']].map(function(r){
-      return '<div class="sumrow"><span>'+r[0]+'</span><b style="color:'+r[2]+';font-family:inherit;font-size:12.5px">'+r[1]+'</b></div>';
-    }).join('')+'</div>';
-}
-function adminOdds(){
-  return '<div class="panel"><div class="panel-h"><b>'+L('赔率数据源','Odds sources')+'</b><span class="sp">'+L('3 个已授权','3 licensed')+'</span></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('数据源','Source')+'</th><th>'+L('覆盖联赛','Leagues')+'</th><th>'+L('更新频率','Refresh')+'</th><th>'+L('最后更新','Last update')+'</th><th>'+L('状态','Status')+'</th></tr></thead><tbody>'+
-    [['Feed A (主数据)','英超 · 西甲 · 意甲','5s','09:45:12','正常'],['Feed B (欧洲)','德甲 · 法甲 · 欧冠','10s','09:44:58','正常'],['Feed C (亚洲)','亚洲赛事 · 世界杯','15s','09:41:30','延迟']].map(function(r){
-      var tag = r[4]==='正常'?'<span class="tag g">'+L('正常','OK')+'</span>':'<span class="tag y">'+L('延迟','Delayed')+'</span>';
-      return '<tr><td><b>'+r[0]+'</b></td><td>'+r[1]+'</td><td>'+r[2]+'</td><td style="font-family:Barlow">'+r[3]+'</td><td>'+tag+'</td></tr>';
-    }).join('')+'</tbody></table></div></div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('赔率异常提醒','Odds alerts')+'</b></div>'+
-    [[L('皇马 vs 巴萨','RMA vs BAR'),L('主胜赔率 5 分钟内波动超过 12%','Home odds moved >12% in 5 min'),'09:41'],
-     [L('国际米兰 vs 巴黎','INT vs PSG'),L('数据源 C 未返回盘口','No line returned by Feed C'),'09:38']].map(function(r){
-      return '<div style="display:flex;gap:9px;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.07)">'+
-        '<span style="width:6px;height:6px;border-radius:50%;background:#FFB020;margin-top:6px"></span>'+
-        '<div style="min-width:0"><div style="font-size:12px;font-weight:600">'+r[0]+'</div><small style="font-size:10.5px;color:var(--t3)">'+r[1]+' · '+r[2]+'</small></div></div>';
-    }).join('')+'</div>';
-}
-function adminOrders(){
-  return '<div class="panel"><div class="panel-h"><b>'+L('订单查询','Order query')+'</b><span class="sp">'+L('今日 286 单','286 today')+'</span></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('投注编号','Ticket')+'</th><th>'+L('用户编号','User')+'</th><th>'+L('比赛','Match')+'</th><th>'+L('玩法 / 选项','Market')+'</th><th>'+L('金额','Stake')+'</th><th>'+L('时间','Time')+'</th><th>'+L('状态','Status')+'</th><th>'+L('结算结果','Settlement')+'</th></tr></thead><tbody>'+
-    A_ORDERS.map(function(o){
-      var st = o[6]==='待结算'?'<span class="tag y">'+L('待结算','Pending')+'</span>':'<span class="tag g">'+L('已结算','Settled')+'</span>';
-      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+o[0]+'</b></td><td>'+o[1]+'</td><td>'+o[2]+'</td><td>'+o[3]+'</td>'+
-        '<td><b style="font-family:Barlow">'+o[4]+'</b></td><td style="font-size:11px">'+o[5]+'</td><td>'+st+'</td><td>'+o[7]+'</td></tr>';
-    }).join('')+'</tbody></table></div></div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('异常检查','Exception checks')+'</b></div>'+
-    [['✓',L('重复提交订单','Duplicate submission'),L('无异常','None')],['✓',L('金额异常订单','Abnormal stake'),L('无异常','None')],['!',L('同一设备多账号','Multi-account device'),'2 '+L('条待核查','items')]].map(function(r){
-      return '<div class="sumrow"><span>'+r[1]+'</span><b style="font-family:inherit;font-size:12px;color:'+(r[0]==='!'?'#FFC65C':'#5CF5B8')+'">'+r[2]+'</b></div>';
-    }).join('')+'</div>';
-}
-function adminFinance(){
-  return '<div class="kpis">'+kpi(L('累计充值','Total in'),'1,286,400','<em>+4.1%</em>')+kpi(L('累计提现','Total out'),'842,600','')+
-    kpi(L('资金流水','Ledger entries'),'18,942','')+kpi(L('待结算金额','Unsettled'),'126,800','')+'</div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('资金流水','Ledger')+'</b><span class="sp">'+L('独立账本 · 审计留痕','Separate ledger · audited')+'</span></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('流水号','Entry')+'</th><th>'+L('类型','Type')+'</th><th>'+L('用户','User')+'</th><th>'+L('金额','Amount')+'</th><th>'+L('时间','Time')+'</th><th>'+L('备注','Note')+'</th></tr></thead><tbody>'+
-    [['FL20261201-8821','充值','U88204517','+5,000','09:12',L('手动充值','Manual top-up')],
-     ['FL20261201-8820','投注扣款','U88204522','-500','08:55',L('订单 TY...0181','Order TY...0181')],
-     ['FL20261201-8819','中奖派发','U88204517','+1,720','08:31',L('订单结算','Settlement')],
-     ['FL20261130-8818','提现','U88204520','-2,000','22:14',L('审核通过','Approved')]].map(function(r){
-      return '<tr><td><b style="font-family:Barlow;font-size:11px">'+r[0]+'</b></td><td>'+r[1]+'</td><td>'+r[2]+'</td>'+
-        '<td><b style="font-family:Barlow;color:'+(r[3].indexOf('+')===0?'#5CF5B8':'#FF808C')+'">'+r[3]+'</b></td><td style="font-size:11px">'+r[4]+'</td><td>'+r[5]+'</td></tr>';
-    }).join('')+'</tbody></table></div></div>'+
-    '<div class="notice">'+L('真钱业务需使用独立资金账本、双人复核与完整审计记录；当前为演示环境。','Real-money operation requires a segregated ledger, dual approval and full audit trails.')+'</div>';
-}
-function adminService(){
-  return '<div class="kpis">'+kpi(L('待处理工单','Open tickets'),'7','')+kpi(L('今日已解决','Resolved today'),'23','')+
-    kpi(L('平均响应','Avg. response'),'2.4 min','')+kpi(L('满意度','CSAT'),'96%','')+'</div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('工单列表','Tickets')+'</b></div>'+
-    [['#SR-2041','U88204519',L('账户被冻结，申请解冻','Account frozen, request unlock'),L('高','High'),
-      L('待处理','Open')],
-     ['#SR-2040','U88204518',L('投注记录金额显示疑问','Question about stake display'),L('中','Mid'),
-      L('处理中','In progress')],
-     ['#SR-2039','U88204522',L('建议增加篮球赛事模块','Suggestion: add basketball'),L('低','Low'),
-      L('已回复','Replied')]].map(function(t){
-      return '<div style="display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-bottom:1px dashed rgba(255,255,255,.07)">'+
-        '<div style="min-width:0;flex:1"><div style="display:flex;gap:7px;align-items:center"><b style="font-family:Barlow;font-size:11px;color:#5CF5B8">'+t[0]+'</b>'+
-        '<span style="font-size:12px;font-weight:600">'+t[2]+'</span></div>'+
-        '<small style="font-size:10.5px;color:var(--t3)">'+t[1]+' · '+t[3]+' '+L('优先级','priority')+'</small></div>'+
-        '<span class="tag '+(t[4]==='待处理'?'y':(t[4]==='处理中'?'b':'g'))+'">'+t[4]+'</span></div>';
-    }).join('')+'</div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('常见问题管理','FAQ management')+'</b></div>'+
-    [L('如何查看实时比分？','How do I view live scores?'),L('虚拟积分如何使用？','How do virtual points work?'),L('如何修改登录密码？','How to change password?')].map(function(q){
-      return '<div class="mrow"><div class="tx"><b>'+q+'</b></div><div class="rt"><span class="tag">'+L('编辑','Edit')+'</span></div></div>';
-    }).join('')+'</div>';
-}
-function adminSettings(){
-  return '<div class="panel"><div class="panel-h"><b>'+L('管理员账号与权限','Admin accounts & roles')+'</b></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>'+L('账号','Account')+'</th><th>'+L('角色','Role')+'</th><th>'+L('权限范围','Scope')+'</th><th>'+L('状态','Status')+'</th></tr></thead><tbody>'+
-    [['admin','超级管理员','全部模块','正常'],['ops01','运营管理员','赛事 · 赔率 · 公告','正常'],['fin01','财务管理员','财务 · 订单结算','正常'],['cs01','客服管理员','工单 · 用户反馈','正常']].map(function(r){
-      var tag = r[3]==='正常'?'<span class="tag g">'+L('正常','Active')+'</span>':'<span class="tag r">'+r[3]+'</span>';
-      return '<tr><td><b>'+r[0]+'</b></td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+tag+'</td></tr>';
-    }).join('')+'</tbody></table></div></div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('公告管理','Announcements')+'</b></div>'+
-    '<div class="field"><label>'+L('公告标题','Title')+'</label><div class="bi"><input value="'+L('欧冠小组赛数据已更新','UCL group stage data updated')+'"></div></div>'+
-    '<div class="field"><label>'+L('公告内容','Content')+'</label><div class="bi" style="height:56px;align-items:flex-start;padding-top:9px"><input value="'+L('本周赛事数据与赔率已同步，请留意比赛时间。','Fixtures and odds synced this week.')+'"></div></div>'+
-    '<button class="btn btn-p" data-act="notice">'+L('发布公告','Publish')+'</button></div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('语言与系统配置','Language & system')+'</b></div>'+
-    '<div class="sumrow"><span>'+L('默认语言','Default language')+'</span><b style="font-family:inherit;font-size:12px">简体中文 / English</b></div>'+
-    '<div class="sumrow"><span>'+L('时区','Timezone')+'</span><b style="font-family:Barlow;font-size:12px">UTC+6:30</b></div>'+
-    '<div class="sumrow"><span>'+L('数据刷新间隔','Refresh interval')+'</span><b style="font-family:Barlow;font-size:12px">30s</b></div>'+
-    '<div class="sumrow"><span>'+L('异常登录提醒','Abnormal login alert')+'</span><b style="font-family:inherit;font-size:12px;color:#5CF5B8">'+L('已开启','On')+'</b></div></div>'+
-    '<div class="panel"><div class="panel-h"><b>'+L('操作日志','Audit log')+'</b><span class="sp">'+L('近 24 小时','last 24h')+'</span></div>'+
-    [['09:42','admin',L('更新赔率数据源 C 状态','Updated odds source C')],['09:20','ops01',L('发布欧冠赛事公告','Published UCL announcement')],
-     ['08:58','fin01',L('审核提现 #FL8818','Approved withdrawal #FL8818')],['08:31','system',L('完成订单批量结算','Batch settlement completed')]].map(function(r){
-      return '<div style="display:flex;gap:10px;font-size:11.5px;padding:7px 0;border-bottom:1px dashed rgba(255,255,255,.06)">'+
-        '<span class="num" style="color:var(--t3);width:38px;flex:0 0 auto">'+r[0]+'</span>'+
-        '<span style="color:#5CF5B8;width:56px;flex:0 0 auto">'+r[1]+'</span><span style="color:var(--t2)">'+r[2]+'</span></div>';
-    }).join('')+'</div>';
+  return '<main><div class="wrap"><div class="card" style="padding:26px 20px;text-align:center">'+
+    '<b style="font-size:16px">'+L('管理后台已独立部署','Admin console runs separately')+'</b>'+
+    '<div style="font-size:11.5px;color:var(--t3);line-height:1.9;margin:10px auto 18px;max-width:520px">'+
+      L('赛事、用户、投注与账单管理都在独立后台完成，使用管理员账号登录，会话由服务端签发。',
+        'Matches, users, bets and ledger are managed in the dedicated console with server-side admin auth.')+'</div>'+
+    '<a class="btn btn-p btn-lg" href="/admin" target="_blank" style="text-decoration:none;display:inline-block">'+L('打开管理后台','Open admin console')+'</a>'+
+    '<div style="margin-top:14px"><button class="btn btn-o" data-act="go" data-to="home">'+L('返回首页','Back to home')+'</button></div>'+
+    '</div></div></main>';
 }
 
 /* ---------------- 16. 投注流程 ---------------- */
@@ -1929,6 +1761,7 @@ function summaryHtml(compact){
 }
 
 function openBetSheet(){
+  if(!state.user.loggedIn){ go('login'); toast(L('请先登录后再投注','Please sign in before betting')); return; }
   if(!state.slip.length){ toast(L('请先在赛事中选择玩法','Pick a market first')); return; }
   var rows = state.slip.map(function(s,i){ return slipItemHtml(s,i); }).join('');
   var html = '<div class="sheet"><div class="sheet-h"><b>'+L('投注单','Bet slip')+'</b>'+
@@ -1944,11 +1777,12 @@ function openBetSheet(){
       '<div style="margin-top:12px">'+summaryHtml()+'</div>'+
     '</div>'+
     '<div class="sheet-f"><button class="btn btn-p btn-lg" style="width:100%" data-act="confirmSheet">'+L('确认投注','Confirm bet')+'</button>'+
-    '<div style="font-size:10px;color:var(--t3);text-align:center;margin-top:6px">'+L('模拟投注，使用虚拟积分','Simulated, virtual points only')+'</div></div></div>';
+    '<div style="font-size:10px;color:var(--t3);text-align:center;margin-top:6px">'+L('虚拟积分投注','Virtual points only')+'</div></div></div>';
   openModal(html);
 }
 
 function openConfirmSheet(){
+  if(!state.user.loggedIn){ closeModal(); go('login'); toast(L('请先登录后再投注','Please sign in before betting')); return; }
   if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
   if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
   if(state.stake > state.balance){ toast(L('虚拟积分不足','Not enough points')); return; }
@@ -1980,6 +1814,7 @@ function openConfirmSheet(){
 var _sending = false;
 function placeBet(){
   if(_sending) return;
+  if(!state.user.loggedIn){ closeModal(); go('login'); toast(L('请先登录后再投注','Please sign in before betting')); return; }
   if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
   if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
   if(state.stake > state.balance){ toast(L('虚拟积分不足','Not enough points')); return; }
@@ -1987,26 +1822,31 @@ function placeBet(){
   var ret = potentialReturn();
   var id = orderNo();
   var stake0 = state.stake;
-  try{
-    fetch('/api/bets', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ticket:id, items:state.slip, stake:stake0, ret:ret, client:CLIENT_ID})})
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(d){
-        if(d && typeof d.balance === 'number'){ state.balance = d.balance; saveState(); render(); }
-      }).catch(function(){});
-  }catch(e){}
-  state.balance -= stake0;
-  state.bets.unshift({
-    id: id, uid: '88204517', items: JSON.parse(JSON.stringify(state.slip)),
-    stake: state.stake, ret: ret, time: nowStr(), status: 'pending', result: '—'
-  });
-  var stake = state.stake;
-  state.slip = [];
-  saveState(); closeModal(); render();
-  toast(L('投注成功，已生成投注记录','Bet placed successfully'));
-  setTimeout(function(){ _sending = false; }, 600);
-  openSuccessSheet(id, stake, ret);
+  fetch('/api/bets', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ticket:id, items:state.slip, stake:stake0, ret:ret})})
+    .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+    .then(function(x){
+      if(!x.ok){
+        _sending = false;
+        closeModal();
+        toast(x.d.error || L('投注失败，请重试','Bet failed, please retry'));
+        if(r401(x)) go('login');
+        return;
+      }
+      if(typeof x.d.balance === 'number') state.balance = x.d.balance;
+      state.bets.unshift({
+        id: id, uid: state.user.uid, items: JSON.parse(JSON.stringify(state.slip)),
+        stake: stake0, ret: ret, time: nowStr(), status: 'pending', result: '—'
+      });
+      state.slip = [];
+      saveState(); loadMyBets(); loadMyLedger(); closeModal(); render();
+      toast(L('投注成功，已记入账单','Bet placed and logged'));
+      setTimeout(function(){ _sending = false; }, 600);
+      openSuccessSheet(id, stake0, ret);
+    })
+    .catch(function(){ _sending = false; toast(L('网络错误，请重试','Network error, please retry')); });
 }
+function r401(x){ return x && x.d && (x.d.error || '').indexOf('登录') === 0; }
 function openSuccessSheet(id, stake, ret){
   var html = '<div class="sheet"><div class="sheet-b" style="text-align:center;padding:24px 18px">'+
     '<div style="width:54px;height:54px;border-radius:50%;background:rgba(0,200,120,.16);border:1px solid rgba(0,200,120,.45);display:grid;place-items:center;margin:0 auto 12px">'+
@@ -2060,7 +1900,7 @@ function render(){
   var r = state.route;
   var app = document.getElementById('app');
   if(r.name === 'admin'){
-    app.innerHTML = renderAdmin();
+    app.innerHTML = renderHeader() + renderAdmin() + renderBottomNav();
     closeModal();
     return;
   }
@@ -2158,45 +1998,59 @@ document.addEventListener('click', function(e){
   if(act === 'confirmSheet'){ openConfirmSheet(); return; }
   if(act === 'placeBet'){ placeBet(); return; }
   if(act === 'toastPick'){ toast(L('请先选择比赛玩法','Select a market first')); return; }
-  if(act === 'authMode'){ state.authMode = el.getAttribute('data-v'); render(); return; }
-  if(act === 'remember'){ state.remember = !state.remember; render(); return; }
-  if(act === 'sendCode'){ toast(L('验证码已发送（演示）','Code sent (demo)')); return; }
+  if(act === 'openLedger'){ openLedgerSheet(); return; }
+  if(act === 'openFaq'){ openFaqSheet(); return; }
+  if(act === 'openPwd'){ openPwdSheet(); return; }
+  if(act === 'savePwd'){ savePwd(); return; }
+  if(act === 'goRecharge'){
+    toast(L('充值由平台管理员在后台记账发放，请联系管理员','Top-ups are issued by admins from the console — please contact them'));
+    return;
+  }
   if(act === 'submitAuth'){
+    var isReg = state.authTab === 'reg';
     var acct = document.getElementById('fAcct'), pwd = document.getElementById('fPwd');
-    if(acct && !acct.value){ toast(L('请输入账号','Enter your account')); return; }
-    if(pwd && !pwd.value){ toast(L('请输入密码','Enter your password')); return; }
-    state.user.loggedIn = true;
-    state.user.name = (acct && acct.value) ? (state.authMode === 'email' ? acct.value.split('@')[0] : L('体育玩家','Sports Fan')) : L('体育玩家','Sports Fan');
-    saveState();
-    go('me');
-    toast(L('登录成功（演示）','Signed in (demo)'));
+    var pwd2 = document.getElementById('fPwd2'), nick = document.getElementById('fNick');
+    var errBox = document.getElementById('authErr');
+    function fail(msg){ if(errBox) errBox.textContent = msg; else toast(msg); }
+    var a = acct ? acct.value.trim() : '', p = pwd ? pwd.value : '';
+    if(!a || !p){ fail(L('请输入账号和密码','Enter account and password')); return; }
+    if(isReg){
+      if(!/^[A-Za-z0-9_]{4,20}$/.test(a)){ fail(L('账号需为 4-20 位字母、数字或下划线','Account: 4-20 letters, digits or _')); return; }
+      if(p.length < 6){ fail(L('密码至少 6 位','Password needs 6+ characters')); return; }
+      if(pwd2 && pwd2.value !== p){ fail(L('两次输入的密码不一致','Passwords do not match')); return; }
+    }
+    var payload = isReg
+      ? {username:a, password:p, nickname: nick ? nick.value.trim() : ''}
+      : {username:a, password:p};
+    var url = isReg ? '/api/auth/register' : '/api/auth/login';
+    fetch(url, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(x){
+        if(!x.ok){ fail(x.d.error || L('操作失败','Request failed')); return; }
+        state.user = {
+          loggedIn: true, uid: x.d.user.uid, username: x.d.user.username,
+          name: x.d.user.name || x.d.user.username,
+          level: x.d.user.status === 'banned' ? L('已封禁','Banned') : L('正式会员','Member')
+        };
+        state.balance = x.d.user.balance;
+        loadMyBets(); loadMyLedger();
+        state.slip = state.slip; saveState();
+        go('me');
+        toast(isReg ? L('注册成功，已赠送 100,000 虚拟积分','Registered — 100,000 points credited')
+                    : L('登录成功','Signed in'));
+      })
+      .catch(function(){ fail(L('网络错误，请重试','Network error, please retry')); });
     return;
   }
   if(act === 'logout'){
-    state.user.loggedIn = false; saveState(); render();
+    fetch('/api/auth/logout', {method:'POST', credentials:'same-origin'}).catch(function(){});
+    state.user = { loggedIn:false, uid:'', username:'', name:'', level:'' };
+    state.balance = 0; state.bets = []; state.ledger = [];
+    saveState(); render();
     toast(L('已退出登录','Signed out')); return;
   }
-  if(act === 'adminLogin'){
-    var au = document.getElementById('fAdminUser'), ap = document.getElementById('fAdminPwd');
-    var auv = au ? au.value.trim() : '', apv = ap ? ap.value : '';
-    if(!auv || !apv){ toast(L('请输入账号和密码','Enter account and password')); return; }
-    if(auv === ADMIN_ACCOUNT.user && apv === ADMIN_ACCOUNT.pass){
-      try{ sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); }catch(e){}
-      state.admin = 'overview'; render(); window.scrollTo(0,0);
-      toast(L('后台登录成功','Signed in to admin'));
-    } else {
-      toast(L('账号或密码不正确','Incorrect account or password'));
-    }
-    return;
-  }
-  if(act === 'adminLogout'){
-    try{ sessionStorage.removeItem(ADMIN_SESSION_KEY); }catch(e){}
-    render(); window.scrollTo(0,0);
-    toast(L('已退出管理后台','Signed out of admin')); return;
-  }
-  if(act === 'adminNav'){ state.admin = el.getAttribute('data-k'); render(); window.scrollTo(0,0); return; }
-  if(act === 'notice'){ toast(L('演示版本暂未接入该功能','This feature is not available in the demo')); return; }
-  if(act === 'follow'){ toast(L('已更新关注（演示）','Following updated (demo)')); return; }
+  if(act === 'notice'){ toast(L('该功能正在接入中','Coming soon')); return; }
+  if(act === 'follow'){ toast(L('已更新关注','Following updated')); return; }
   if(act === 'noop'){ return; }
 });
 
@@ -2208,11 +2062,11 @@ document.addEventListener('input', function(e){
   }
 });
 
-/* 后台登录页支持回车提交 */
+/* 登录 / 注册页支持回车提交 */
 document.addEventListener('keydown', function(e){
   if(e.key !== 'Enter') return;
-  if(state.route.name !== 'admin' || adminAuthed()) return;
-  var btn = document.querySelector('[data-act="adminLogin"]');
+  if(state.route.name !== 'login' && state.route.name !== 'register') return;
+  var btn = document.querySelector('[data-act="submitAuth"]');
   if(btn){ e.preventDefault(); btn.click(); }
 });
 
@@ -2226,7 +2080,7 @@ window.addEventListener('hashchange', function(){
   }
 });
 
-/* 比赛分钟推进（演示）——只更新分钟文本，避免整页重绘 */
+/* 实时比分分钟推进（仅前端展示，数据以服务端为准） */
 setInterval(function(){
   MATCHES.forEach(function(m){ if(m.st === 'live'){ m.min = Math.min(90, (m.min || 0) + 1); } });
   document.querySelectorAll('[data-min-for]').forEach(function(el){
@@ -2238,15 +2092,6 @@ setInterval(function(){
 /* ---------------- 20. 启动 ---------------- */
 loadState();
 syncAccount();
-(function seedBets(){
-  if(state.bets && state.bets.length) return;
-  state.bets = [
-    {id:'TY20261130-0178', uid:'88204517', items:[{mid:'m08', mk:'1x2', pk:'h', od:2.10}], stake:800, ret:1680, time:'2026-11-30 21:05', status:'pending', result:'—'},
-    {id:'TY20261130-0177', uid:'88204517', items:[{mid:'m10', mk:'goals', pk:'g5', od:6.6}], stake:300, ret:1980, time:'2026-11-30 20:48', status:'lost', result:'0'},
-    {id:'TY20261129-0170', uid:'88204517', items:[{mid:'m03', mk:'1x2', pk:'a', od:2.55}], stake:100, ret:255, time:'2026-11-29 18:20', status:'won', result:'+255'}
-  ];
-  saveState();
-})();
 function bootRoute(){
   var raw = (location.hash || '#home').slice(1);
   var parts = raw.split('/');
