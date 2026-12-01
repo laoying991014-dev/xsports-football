@@ -314,15 +314,16 @@ app.post('/api/bets', requirePlayer, async (req, res, next) => {
     if (!ticket || !Array.isArray(items) || !items.length) {
       return res.status(400).json({ error: '投注单格式不正确' });
     }
-    const amount = Number(stake);
+    const amount = Math.round(Number(stake) * 100) / 100;
     if (!(amount > 0)) return res.status(400).json({ error: '投注金额不正确' });
     const uid = req.player.uid;
     const balance = req.player.balance;
     if (amount > balance) return res.status(400).json({ error: '虚拟积分不足' });
+    const retNum = Math.round(Number(ret || 0) * 100) / 100;
     const ins = await pool.query(
       `insert into bets(ticket,client,items,stake,ret,status) values($1,$2,$3,$4,$5,'pending')
        on conflict (ticket) do nothing returning id`,
-      [String(ticket).slice(0, 40), uid, JSON.stringify(items), amount, Number(ret || 0)]
+      [String(ticket).slice(0, 40), uid, JSON.stringify(items), amount, retNum]
     );
     if (!ins.rowCount) return res.json({ ok: true, ticket, balance, duplicated: true });
     const upd = await pool.query('update users set balance = balance - $2, last_seen = now() where uid = $1 returning balance', [uid, amount]);
