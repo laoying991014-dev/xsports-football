@@ -128,6 +128,11 @@ async function writeLedger(uid, kind, amount, balance, ref, remark) {
   );
 }
 
+async function getSetting(key) {
+  const { rows } = await pool.query('select value from settings where key = $1', [key]);
+  return rows.length ? rows[0].value : null;
+}
+
 async function ensureUser(uid, name) {
   const { rows } = await pool.query('select uid, balance from users where uid = $1', [uid]);
   if (rows.length) return { balance: Number(rows[0].balance), isNew: false };
@@ -153,6 +158,11 @@ async function ensureSchema() {
   await pool.query('insert into settings(key, value) values($1, $2) on conflict (key) do nothing', [
     'leagues',
     { leagues: seed.leagues, standings: seed.standings, scorers: seed.scorers },
+  ]);
+
+  await pool.query('insert into settings(key, value) values($1, $2) on conflict (key) do nothing', [
+    'parlay',
+    { enabled: false, bonus: { 2: 5, 3: 10, 4: 15, 5: 20, 6: 25 } },
   ]);
 
   const { rows } = await pool.query('select count(*)::int as n from teams');
@@ -236,11 +246,12 @@ app.get('/api/health', async (req, res) => {
 
 app.get('/api/bootstrap', async (req, res, next) => {
   try {
-    const [teams, matches, news, leagues] = await Promise.all([
+    const [teams, matches, news, leagues, parlay] = await Promise.all([
       pool.query('select * from teams order by id'),
       pool.query('select * from matches order by lg, time'),
       pool.query('select * from news order by id'),
       pool.query('select value from settings where key = $1', ['leagues']),
+      pool.query('select value from settings where key = $1', ['parlay']),
     ]);
     const teamMap = {};
     const logoMap = {};
@@ -261,6 +272,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
       standings: (leagues.rows[0] && leagues.rows[0].value && leagues.rows[0].value.standings) || {},
       scorers: (leagues.rows[0] && leagues.rows[0].value && leagues.rows[0].value.scorers) || [],
       leagues: (leagues.rows[0] && leagues.rows[0].value && leagues.rows[0].value.leagues) || [],
+      parlay: (parlay.rows[0] && parlay.rows[0].value) || { enabled: false, bonus: {} },
       updatedAt: new Date().toISOString(),
     });
   } catch (e) {
@@ -353,9 +365,45 @@ app.post('/api/auth/password', (req, res, next) => {
 });
 
 /* ---------------- 投注（必须登录） ---------------- */
+function parlayBonus(p, legs) {
+  if (!p || !p.enabled || legs <= 1) return 0;
+  const b = p.bonus || {};
+  const v = Number(b[String(legs)] || 0);
+  return Number.isFinite(v) && v > 0 ? v / 100 : 0;
+}
+function computeReturn(stake, items, p) {
+  let mult = 1;
+  for (const it of items) {
+    const od = Number(it && it.od);
+    if (!(od > 0)) return null;
+    mult *= od;
+  }
+  const total = stake * mult * (1 + parlayBonus(p, items.length));
+  return Math.round(total * 100) / 100;
+}
+
+/* 服务端核对赔率：胜平负 / 让球 / 大小球 以数据库赔率为准，赛事不存在则拒单 */
+async function resolveOdds(items) {
+  const ids = Array.from(new Set(items.map((i) => (i && i.mid) || '').filter(Boolean)));
+  const { rows } = await pool.query('select id, odds from matches where id = any($1::text[])', [ids]);
+  const map = new Map(rows.map((r) => [r.id, r.odds || {}]));
+  const out = [];
+  for (const it of items) {
+    if (!it || !it.mid) return null;
+    const o = map.get(String(it.mid));
+    if (!o) return null;
+    let od = Number(it.od);
+    if (it.mk === '1x2') od = Number(o[it.pk]);
+    else if (it.mk === 'ah' && Array.isArray(o.ah)) od = Number(o[it.pk === 'h' ? 0 : 1]);
+    else if (it.mk === 'ou' && Array.isArray(o.ou)) od = Number(o[it.pk === 'over' ? 0 : 1]);
+    if (!Number.isFinite(od) || od < 1 || od > 200) return null;
+    out.push({ mk: String(it.mk || ''), pk: String(it.pk || ''), mid: String(it.mid), od });
+  }
+  return out;
+}
 app.post('/api/bets', requirePlayer, async (req, res, next) => {
   try {
-    const { ticket, items, stake, ret } = req.body || {};
+    const { ticket, items, stake } = req.body || {};
     if (!ticket || !Array.isArray(items) || !items.length) {
       return res.status(400).json({ error: '投注单格式不正确' });
     }
@@ -364,17 +412,21 @@ app.post('/api/bets', requirePlayer, async (req, res, next) => {
     const uid = req.player.uid;
     const balance = req.player.balance;
     if (amount > balance) return res.status(400).json({ error: '积分不足，请联系平台管理员充值' });
-    const retNum = Math.round(Number(ret || 0) * 100) / 100;
+    const cfg = await getSetting('parlay');
+    const resolved = await resolveOdds(items);
+    if (!resolved) return res.status(400).json({ error: '赛事或赔率已变化，请刷新页面后重试' });
+    const retNum = computeReturn(amount, resolved, cfg);
+    if (retNum === null) return res.status(400).json({ error: '赔率数据异常，请刷新页面后重试' });
     const ins = await pool.query(
       `insert into bets(ticket,client,items,stake,ret,status) values($1,$2,$3,$4,$5,'pending')
        on conflict (ticket) do nothing returning id`,
-      [String(ticket).slice(0, 40), uid, JSON.stringify(items), amount, retNum]
+      [String(ticket).slice(0, 40), uid, JSON.stringify(resolved), amount, retNum]
     );
     if (!ins.rowCount) return res.json({ ok: true, ticket, balance, duplicated: true });
     const upd = await pool.query('update users set balance = balance - $2, last_seen = now() where uid = $1 returning balance', [uid, amount]);
     const after = Number(upd.rows[0].balance);
     await writeLedger(uid, 'bet', -amount, after, String(ticket).slice(0, 40), '投注扣款');
-    res.json({ ok: true, ticket, balance: after });
+    res.json({ ok: true, ticket, balance: after, ret: retNum });
   } catch (e) { next(e); }
 });
 
@@ -490,6 +542,33 @@ app.get('/api/admin/teams', requireAdmin, async (req, res, next) => {
       'select id, cn, en, ab, c1, c2, coalesce(lgs, array[]::text[]) as lgs from teams order by cn'
     );
     res.json(rows);
+  } catch (e) { next(e); }
+});
+
+/* 串关（串赛）赔率加成设置 */
+app.get('/api/admin/parlay', requireAdmin, async (req, res, next) => {
+  try {
+    const v = await getSetting('parlay');
+    res.json(v || { enabled: false, bonus: {} });
+  } catch (e) { next(e); }
+});
+
+app.put('/api/admin/parlay', requireAdmin, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const enabled = !!b.enabled;
+    const bonus = {};
+    const src = b.bonus || {};
+    for (const k of ['2', '3', '4', '5', '6', '7', '8']) {
+      const v = Number(src[k]);
+      if (Number.isFinite(v) && v >= 0 && v <= 200) bonus[k] = v;
+    }
+    const value = { enabled, bonus };
+    await pool.query(
+      "insert into settings(key,value) values('parlay',$1) on conflict (key) do update set value = excluded.value",
+      [value]
+    );
+    res.json({ ok: true, enabled, bonus });
   } catch (e) { next(e); }
 });
 

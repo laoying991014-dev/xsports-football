@@ -1,0 +1,10 @@
+const fs = require('fs');
+const path = require('path');
+const p = path.join(__dirname, '..', 'public', 'index.html');
+const html = fs.readFileSync(p, 'utf8');
+const start = html.indexOf('<script>');
+const end = html.lastIndexOf('</script>');
+const js = html.slice(start + 8, end);
+const tmp = path.join(__dirname, '_check_front.js');
+fs.writeFileSync(tmp, js);
+console.log('extracted js bytes', js.length);

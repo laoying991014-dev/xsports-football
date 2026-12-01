@@ -668,6 +668,7 @@ function applyBootstrap(d){
   if(d.news) NEWS = d.news;
   if(d.standings) STANDINGS = d.standings;
   if(d.scorers) SCORERS = d.scorers;
+  if(d.parlay) PARLAY = d.parlay;
   DATA_OK = true;
 }
 function bootData(){
@@ -933,11 +934,23 @@ function ticketType(){
   return slipTypeLabel(n);
 }
 function ticketTypeOf(b){ var n = b.items.length; return n <= 1 ? L('单关','Single') : n + L('串1','-fold'); }
+/* 串关赔率加成：后台可设每档串关注数的加成百分比（单关无加成） */
+var PARLAY = { enabled: false, bonus: {} };
+function parlayPct(n){
+  if(!PARLAY || !PARLAY.enabled || n <= 1) return 0;
+  var v = Number((PARLAY.bonus || {})[String(n)] || 0);
+  return v > 0 ? v : 0;
+}
 function potentialReturn(){
   if(!state.slip.length) return 0;
   var mult = 1;
   state.slip.forEach(function(s){ mult *= s.od; });
-  return state.stake * mult;
+  return state.stake * mult * (1 + parlayPct(state.slip.length) / 100);
+}
+function parlayHint(n){
+  var pct = parlayPct(n || state.slip.length);
+  if(pct <= 0) return '';
+  return L('串关加成 +' + pct + '%', 'Parlay bonus +' + pct + '%');
 }
 
 function renderSlipBar(){
@@ -1484,10 +1497,12 @@ function slipItemHtml(s, i){
 
 function betSummaryHtml(){
   var n = state.slip.length;
+  var bonusRow = parlayHint(n) ? '<div class="sumrow"><span>'+L('串关加成','Parlay bonus')+'</span><b style="color:#5CF5B8;font-family:Barlow">+'+parlayPct(n)+'%</b></div>' : '';
   return '<div class="sumrow"><span>'+L('投注总金额','Total stake')+'</span><b id="sumStake">'+money(state.stake)+'</b></div>'+
     '<div class="sumrow"><span>'+L('预计奖金','Potential win')+'</span><b id="sumRet">'+money(Math.max(0, potentialReturn() - state.stake))+'</b></div>'+
     '<div class="sumrow"><span>'+L('当前投注数量','Selections')+'</span><b style="font-family:inherit;font-size:13px">'+n+' '+L('场','match(es)')+'</b></div>'+
     '<div class="sumrow"><span>'+L('投注类型','Bet type')+'</span><b style="font-family:inherit;font-size:13px">'+ticketType()+'</b></div>'+
+    bonusRow +
     '<div class="sumrow big" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>'+L('预计返还','Est. return')+'</span><b>'+money(potentialReturn())+' <span style="font-size:11px;color:var(--t3)">'+L('积分','pts')+'</span></b></div>';
 }
 
@@ -1845,6 +1860,7 @@ function openConfirmSheet(){
       '<div style="margin-top:12px">'+
         '<div class="sumrow"><span>'+L('投注总金额','Total stake')+'</span><b>'+money(state.stake)+'</b></div>'+
         '<div class="sumrow"><span>'+L('投注类型','Bet type')+'</span><b style="font-family:inherit;font-size:13px">'+ticketType()+'</b></div>'+
+        (parlayHint() ? '<div class="sumrow"><span>'+L('串关加成','Parlay bonus')+'</span><b style="color:#5CF5B8;font-family:Barlow">+'+parlayPct(state.slip.length)+'%</b></div>' : '')+
         '<div class="sumrow big" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>'+L('预计返还','Est. return')+'</span><b>'+money(potentialReturn())+'</b></div>'+
         '<div class="sumrow"><span>'+L('确认后余额','Balance after')+'</span><b style="font-size:13px">'+money(state.balance - state.stake)+'</b></div>'+
       '</div></div>'+
@@ -1876,6 +1892,7 @@ function placeBet(){
         return;
       }
       if(typeof x.d.balance === 'number') state.balance = x.d.balance;
+      if(typeof x.d.ret === 'number') ret = x.d.ret;
       state.bets.unshift({
         id: id, uid: state.user.uid, items: JSON.parse(JSON.stringify(state.slip)),
         stake: stake0, ret: ret, time: nowStr(), status: 'pending', result: '—'
