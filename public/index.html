@@ -533,6 +533,28 @@ var state = {
 };
 var LSKEY = 'xsports_state_v1';
 
+/* 本站用户编号：自动生成并保存在本机，后台“用户管理”按此编号归档 */
+var CLIENT_ID = (function(){
+  try{
+    var k = 'xsports_client_id', v = localStorage.getItem(k);
+    if(!v){ v = 'U' + String(Math.floor(Math.random()*900000000) + 100000000); localStorage.setItem(k, v); }
+    return v;
+  }catch(e){ return 'U' + String(Date.now()).slice(-9); }
+})();
+
+/* 与服务端账务同步虚拟积分余额 */
+function syncAccount(){
+  try{
+    fetch('/api/me?uid=' + encodeURIComponent(CLIENT_ID))
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(d && typeof d.balance === 'number' && d.balance !== state.balance){
+          state.balance = d.balance; saveState(); render();
+        }
+      }).catch(function(){});
+  }catch(e){}
+}
+
 function saveState(){
   try{
     localStorage.setItem(LSKEY, JSON.stringify({
@@ -1964,11 +1986,16 @@ function placeBet(){
   _sending = true;
   var ret = potentialReturn();
   var id = orderNo();
+  var stake0 = state.stake;
   try{
     fetch('/api/bets', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ticket:id, items:state.slip, stake:state.stake, ret:ret})});
+      body: JSON.stringify({ticket:id, items:state.slip, stake:stake0, ret:ret, client:CLIENT_ID})})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(d && typeof d.balance === 'number'){ state.balance = d.balance; saveState(); render(); }
+      }).catch(function(){});
   }catch(e){}
-  state.balance -= state.stake;
+  state.balance -= stake0;
   state.bets.unshift({
     id: id, uid: '88204517', items: JSON.parse(JSON.stringify(state.slip)),
     stake: state.stake, ret: ret, time: nowStr(), status: 'pending', result: '—'
@@ -2210,6 +2237,7 @@ setInterval(function(){
 
 /* ---------------- 20. 启动 ---------------- */
 loadState();
+syncAccount();
 (function seedBets(){
   if(state.bets && state.bets.length) return;
   state.bets = [

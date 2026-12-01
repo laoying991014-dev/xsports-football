@@ -52,5 +52,32 @@ create table if not exists settings (
   value jsonb not null
 );
 
+-- 用户表（虚拟积分账户）
+create table if not exists users (
+  uid text primary key,
+  name text,
+  phone text,
+  balance numeric not null default 0,
+  status text not null default 'active',
+  note text,
+  created_at timestamptz default now(),
+  last_seen timestamptz default now()
+);
+
+-- 账单 / 流水表
+create table if not exists ledger (
+  id bigserial primary key,
+  uid text,
+  kind text not null,            -- recharge 充值 / adjust 调整 / withdraw 提现 / bet 投注 / payout 派奖 / refund 退单
+  amount numeric not null,       -- 正数入账，负数出账
+  balance numeric,               -- 记账后余额
+  ref text,                      -- 关联投注编号
+  remark text,
+  created_at timestamptz default now()
+);
+
+create index if not exists ledger_created_idx on ledger (created_at desc);
+create index if not exists ledger_uid_idx on ledger (uid, created_at desc);
+
 create index if not exists bets_created_idx on bets (created_at desc);
 create index if not exists matches_lg_idx on matches (lg);

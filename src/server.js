@@ -13,6 +13,7 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin888';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'xsports-dev-secret';
 const COOKIE_NAME = 'xs_admin';
 const SESSION_TTL = 8 * 60 * 60 * 1000;
+const START_BALANCE = Number(process.env.START_BALANCE || 100000);
 
 if (!DATABASE_URL) {
   console.error('[fatal] DATABASE_URL is missing');
@@ -58,6 +59,29 @@ function requireAdmin(req, res, next) {
   if (!s) return res.status(401).json({ error: 'unauthorized' });
   req.admin = s.u;
   next();
+}
+
+/* ---------------- 用户与账务辅助 ---------------- */
+async function writeLedger(uid, kind, amount, balance, ref, remark) {
+  await pool.query(
+    'insert into ledger(uid,kind,amount,balance,ref,remark) values($1,$2,$3,$4,$5,$6)',
+    [uid || null, kind, Number(amount), balance === null ? null : Number(balance), ref || null, remark || null]
+  );
+}
+
+async function ensureUser(uid, name) {
+  const { rows } = await pool.query('select uid, balance from users where uid = $1', [uid]);
+  if (rows.length) return { balance: Number(rows[0].balance), isNew: false };
+  const ins = await pool.query(
+    'insert into users(uid,name,balance,last_seen) values($1,$2,$3,now()) on conflict (uid) do nothing returning balance',
+    [uid, name || ('访客 ' + uid), START_BALANCE]
+  );
+  if (!ins.rowCount) {
+    const again = await pool.query('select balance from users where uid = $1', [uid]);
+    return { balance: again.rows.length ? Number(again.rows[0].balance) : START_BALANCE, isNew: false };
+  }
+  await writeLedger(uid, 'recharge', START_BALANCE, START_BALANCE, null, '新用户初始赠送积分');
+  return { balance: START_BALANCE, isNew: true };
 }
 
 /* ---------------- 建表与初始化 ---------------- */
@@ -156,14 +180,31 @@ app.post('/api/bets', async (req, res, next) => {
       return res.status(400).json({ error: 'invalid ticket' });
     }
     if (!(Number(stake) > 0)) return res.status(400).json({ error: 'invalid stake' });
-    await pool.query(
-      'insert into bets(ticket,client,items,stake,ret,status) values($1,$2,$3,$4,$5,$6) on conflict (ticket) do nothing',
-      [String(ticket).slice(0, 40), String(client || '').slice(0, 64), JSON.stringify(items), Number(stake), Number(ret || 0), 'pending']
+    const uid = String(client || '').trim().slice(0, 32);
+    const ins = await pool.query(
+      'insert into bets(ticket,client,items,stake,ret,status) values($1,$2,$3,$4,$5,$6) on conflict (ticket) do nothing returning id',
+      [String(ticket).slice(0, 40), uid, JSON.stringify(items), Number(stake), Number(ret || 0), 'pending']
     );
-    res.json({ ok: true, ticket });
+    let balance = null;
+    if (ins.rowCount && uid) {
+      const u = await ensureUser(uid);
+      const upd = await pool.query('update users set balance = balance - $2, last_seen = now() where uid = $1 returning balance', [uid, Number(stake)]);
+      balance = Number(upd.rows[0].balance);
+      await writeLedger(uid, 'bet', -Number(stake), balance, String(ticket).slice(0, 40), '投注扣款');
+    }
+    res.json({ ok: true, ticket, balance });
   } catch (e) {
     next(e);
   }
+});
+
+app.get('/api/me', async (req, res, next) => {
+  try {
+    const uid = String(req.query.uid || '').trim().slice(0, 32);
+    if (!uid) return res.status(400).json({ error: 'uid required' });
+    const u = await ensureUser(uid);
+    res.json({ uid, balance: u.balance });
+  } catch (e) { next(e); }
 });
 
 /* ---------------- 管理后台接口 ---------------- */
@@ -189,16 +230,26 @@ app.get('/api/admin/session', (req, res) => {
 
 app.get('/api/admin/stats', requireAdmin, async (req, res, next) => {
   try {
-    const [m, b, t, n] = await Promise.all([
+    const [m, b, t, n, u, l] = await Promise.all([
       pool.query('select count(*)::int as n, count(*) filter (where st = $1)::int as live from matches', ['live']),
       pool.query('select count(*)::int as n, coalesce(sum(stake),0)::numeric as stake from bets'),
       pool.query('select count(*)::int as n from teams'),
       pool.query('select count(*)::int as n from news'),
+      pool.query('select count(*)::int as n, coalesce(sum(balance),0)::numeric as balance from users'),
+      pool.query(`select
+          coalesce(sum(amount) filter (where kind = 'recharge'),0)::numeric as recharge,
+          coalesce(sum(-amount) filter (where kind = 'bet'),0)::numeric as bet,
+          coalesce(sum(amount) filter (where kind in ('payout','refund')),0)::numeric as payout,
+          coalesce(sum(amount),0)::numeric as net
+        from ledger`),
     ]);
     res.json({
       matches: m.rows[0].n, live: m.rows[0].live,
       bets: b.rows[0].n, stake: Number(b.rows[0].stake),
       teams: t.rows[0].n, news: n.rows[0].n,
+      users: u.rows[0].n, userBalance: Number(u.rows[0].balance),
+      recharge: Number(l.rows[0].recharge), betAmount: Number(l.rows[0].bet),
+      payout: Number(l.rows[0].payout), net: Number(l.rows[0].net),
     });
   } catch (e) { next(e); }
 });
@@ -278,7 +329,7 @@ app.get('/api/admin/bets', requireAdmin, async (req, res, next) => {
     const limit = Math.min(200, Number(req.query.limit) || 30);
     const { rows } = await pool.query('select * from bets order by id desc limit $1', [limit]);
     res.json(rows.map((b) => ({
-      id: b.id, ticket: b.ticket, items: b.items, stake: Number(b.stake), ret: Number(b.ret),
+      id: b.id, ticket: b.ticket, client: b.client, items: b.items, stake: Number(b.stake), ret: Number(b.ret),
       status: b.status, createdAt: b.created_at,
     })));
   } catch (e) { next(e); }
@@ -288,8 +339,187 @@ app.patch('/api/admin/bets/:id', requireAdmin, async (req, res, next) => {
   try {
     const { status } = req.body || {};
     if (!['pending', 'won', 'lost', 'void'].includes(status)) return res.status(400).json({ error: 'bad status' });
-    const { rowCount } = await pool.query('update bets set status = $1 where id = $2', [status, req.params.id]);
+    const { rows } = await pool.query('select * from bets where id = $1', [req.params.id]);
+    if (!rows.length) return res.status(404).json({ error: '投注单不存在' });
+    const bet = rows[0];
+    const before = bet.status;
+    await pool.query('update bets set status = $1 where id = $2', [status, req.params.id]);
+
+    const uid = bet.client || '';
+    let balance = null;
+    if (uid) {
+      await ensureUser(uid);
+      const sumOf = async (kind) => {
+        const r = await pool.query('select coalesce(sum(amount),0)::numeric as s from ledger where ref = $1 and kind = $2', [bet.ticket, kind]);
+        return Number(r.rows[0].s);
+      };
+      const adjust = async (delta) => {
+        const upd = await pool.query('update users set balance = balance + $2 where uid = $1 returning balance', [uid, delta]);
+        return Number(upd.rows[0].balance);
+      };
+      const paid = await sumOf('payout');
+      const refunded = await sumOf('refund');
+      const ret = Number(bet.ret);
+      const stake = Number(bet.stake);
+
+      // 中奖派奖（可逆：改回其他状态时自动冲正）
+      if (status === 'won' && ret > 0 && paid <= 0) {
+        balance = await adjust(ret);
+        await writeLedger(uid, 'payout', ret, balance, bet.ticket, '中奖派发');
+      } else if (status !== 'won' && paid > 0) {
+        balance = await adjust(-paid);
+        await writeLedger(uid, 'payout', -paid, balance, bet.ticket, '派奖冲正');
+      }
+      // 退单返还本金（可逆）
+      if (status === 'void' && refunded <= 0 && stake > 0) {
+        balance = await adjust(stake);
+        await writeLedger(uid, 'refund', stake, balance, bet.ticket, '取消退单返还本金');
+      } else if (status !== 'void' && refunded > 0) {
+        balance = await adjust(-refunded);
+        await writeLedger(uid, 'refund', -refunded, balance, bet.ticket, '退单冲正');
+      }
+    }
+    res.json({ ok: true, balance });
+  } catch (e) { next(e); }
+});
+
+/* ---------------- 用户管理 ---------------- */
+app.get('/api/admin/users', requireAdmin, async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    const { rows } = await pool.query(
+      `select u.uid, u.name, u.phone, u.balance, u.status, u.note, u.created_at, u.last_seen,
+              coalesce(b.n,0)::int as bets, coalesce(b.stake,0)::numeric as stake,
+              coalesce(b.ret,0)::numeric as ret, b.last_bet
+       from users u
+       left join (
+         select client, count(*) as n, coalesce(sum(stake),0) as stake,
+                coalesce(sum(ret),0) as ret, max(created_at) as last_bet
+         from bets group by client
+       ) b on b.client = u.uid
+       where ($1 = '' or u.uid ilike '%'||$1||'%' or coalesce(u.name,'') ilike '%'||$1||'%' or coalesce(u.phone,'') ilike '%'||$1||'%')
+       order by u.created_at desc limit 200`,
+      [q]
+    );
+    res.json(rows.map((u) => ({
+      uid: u.uid, name: u.name || '', phone: u.phone || '',
+      balance: Number(u.balance), status: u.status, note: u.note || '',
+      bets: u.bets, stake: Number(u.stake), ret: Number(u.ret),
+      lastBet: u.last_bet, createdAt: u.created_at, lastSeen: u.last_seen,
+    })));
+  } catch (e) { next(e); }
+});
+
+app.post('/api/admin/users', requireAdmin, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const name = String(b.name || '').trim();
+    if (!name) return res.status(400).json({ error: '请填写用户昵称' });
+    const uid = String(b.uid || '').trim().slice(0, 32) || 'U' + Date.now().toString(36).toUpperCase();
+    const init = Number(b.balance) || 0;
+    const { rows } = await pool.query('select uid from users where uid = $1', [uid]);
+    if (rows.length) return res.status(400).json({ error: '该用户编号已存在' });
+    await pool.query(
+      'insert into users(uid,name,phone,balance,status,note) values($1,$2,$3,$4,$5,$6)',
+      [uid, name, String(b.phone || '').slice(0, 20), init, b.status === 'banned' ? 'banned' : 'active', String(b.note || '').slice(0, 200)]
+    );
+    if (init > 0) await writeLedger(uid, 'recharge', init, init, null, '后台开户初始积分');
+    res.json({ ok: true, uid });
+  } catch (e) { next(e); }
+});
+
+app.patch('/api/admin/users/:uid', requireAdmin, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const fields = [];
+    const values = [];
+    const put = (k, v) => { values.push(v); fields.push(`${k} = $${values.length}`); };
+    if (b.name !== undefined) put('name', String(b.name).slice(0, 40));
+    if (b.phone !== undefined) put('phone', String(b.phone).slice(0, 20));
+    if (b.status !== undefined) put('status', b.status === 'banned' ? 'banned' : 'active');
+    if (b.note !== undefined) put('note', String(b.note).slice(0, 200));
+    if (!fields.length) return res.status(400).json({ error: '没有需要更新的字段' });
+    values.push(req.params.uid);
+    const { rowCount } = await pool.query(`update users set ${fields.join(', ')} where uid = $${values.length}`, values);
     res.json({ ok: rowCount > 0 });
+  } catch (e) { next(e); }
+});
+
+app.post('/api/admin/users/:uid/balance', requireAdmin, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const kind = ['recharge', 'withdraw', 'adjust'].includes(b.kind) ? b.kind : 'adjust';
+    let amount = Number(b.amount) || 0;
+    if (!amount) return res.status(400).json({ error: '请填写积分金额' });
+    if (kind === 'recharge') amount = Math.abs(amount);
+    if (kind === 'withdraw') amount = -Math.abs(amount);
+    const { rows } = await pool.query('select uid from users where uid = $1', [req.params.uid]);
+    if (!rows.length) return res.status(404).json({ error: '用户不存在' });
+    const upd = await pool.query('update users set balance = balance + $2 where uid = $1 returning balance', [req.params.uid, amount]);
+    const balance = Number(upd.rows[0].balance);
+    await writeLedger(req.params.uid, kind, amount, balance, null, String(b.remark || '').slice(0, 200) || '后台手动调整');
+    res.json({ ok: true, balance });
+  } catch (e) { next(e); }
+});
+
+app.delete('/api/admin/users/:uid', requireAdmin, async (req, res, next) => {
+  try {
+    const { rowCount } = await pool.query('delete from users where uid = $1', [req.params.uid]);
+    res.json({ ok: rowCount > 0 });
+  } catch (e) { next(e); }
+});
+
+/* ---------------- 账单 / 流水 ---------------- */
+app.get('/api/admin/ledger', requireAdmin, async (req, res, next) => {
+  try {
+    const limit = Math.min(200, Number(req.query.limit) || 60);
+    const uid = String(req.query.uid || '').trim();
+    const kind = String(req.query.kind || '').trim();
+    const [items, sum] = await Promise.all([
+      pool.query(
+        `select id, uid, kind, amount, balance, ref, remark, created_at from ledger
+         where ($1 = '' or uid = $1) and ($2 = '' or kind = $2)
+         order by id desc limit $3`,
+        [uid, kind, limit]
+      ),
+      pool.query(
+        `select
+           coalesce(sum(amount) filter (where kind = 'recharge'),0)::numeric as recharge,
+           coalesce(sum(-amount) filter (where kind = 'bet'),0)::numeric as bet,
+           coalesce(sum(amount) filter (where kind in ('payout','refund')),0)::numeric as payout,
+           coalesce(sum(-amount) filter (where kind = 'withdraw'),0)::numeric as withdraw,
+           coalesce(sum(amount) filter (where kind = 'adjust'),0)::numeric as adjust,
+           coalesce(sum(amount),0)::numeric as net,
+           count(*)::int as total
+         from ledger`
+      ),
+    ]);
+    const s = sum.rows[0];
+    res.json({
+      items: items.rows.map((r) => ({
+        id: r.id, uid: r.uid || '', kind: r.kind, amount: Number(r.amount),
+        balance: r.balance === null ? null : Number(r.balance),
+        ref: r.ref || '', remark: r.remark || '', createdAt: r.created_at,
+      })),
+      summary: {
+        recharge: Number(s.recharge), bet: Number(s.bet), payout: Number(s.payout),
+        withdraw: Number(s.withdraw), adjust: Number(s.adjust), net: Number(s.net), total: s.total,
+      },
+    });
+  } catch (e) { next(e); }
+});
+
+app.get('/api/admin/ledger/:uid', requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      'select id, uid, kind, amount, balance, ref, remark, created_at from ledger where uid = $1 order by id desc limit 100',
+      [req.params.uid]
+    );
+    res.json(rows.map((r) => ({
+      id: r.id, uid: r.uid, kind: r.kind, amount: Number(r.amount),
+      balance: r.balance === null ? null : Number(r.balance), ref: r.ref || '',
+      remark: r.remark || '', createdAt: r.created_at,
+    })));
   } catch (e) { next(e); }
 });
 
