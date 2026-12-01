@@ -610,6 +610,16 @@ function loadMyLedger(){
 function reloadAccount(){
   if(state.user && state.user.loggedIn){ loadMyBets(); loadMyLedger(); }
 }
+/* 结算后会改状态：登录状态下每 45 秒静默刷新一次注单与余额 */
+setInterval(function(){
+  if(!state.user || !state.user.loggedIn) return;
+  if(location.hash.indexOf('login') > -1) return;
+  fetch('/api/auth/me', {credentials:'same-origin'}).then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){
+      if(d && d.loggedIn && d.user.balance !== state.balance){ state.balance = d.user.balance; }
+      reloadAccount();
+    }).catch(function(){});
+}, 45000);
 
 /* 本站用户编号：自动生成并保存在本机，后台“用户管理”按此编号归档 */
 var CLIENT_ID = (function(){
@@ -1547,14 +1557,11 @@ function renderBet(){
       var m = matchById(first.mid);
       var mk = (m ? marketsFor(m)[first.mk] : null) || { cn: (first.mk || '').toUpperCase(), en: (first.mk || '').toUpperCase(), picks: [] };
       var p = null; (mk.picks || []).forEach(function(x){ if(x.k===first.pk) p = x; });
-      var stTag = b.status === 'pending' ? '<span class="tag y">'+L('待结算','Pending')+'</span>'
-        : (b.status === 'won' ? '<span class="tag g">'+L('已中奖','Won')+'</span>'
-        : (b.status === 'void' ? '<span class="tag">'+L('已取消 · 退回本金','Void · refunded')+'</span>'
-        : '<span class="tag r">'+L('未中奖','Lost')+'</span>'));
+      var stTag = betStatusTag(b.status);
       var res = b.status === 'pending' ? '—'
         : (b.status === 'won' ? '<span style="font-family:Barlow">+'+money(b.ret)+'</span>'
         : (b.status === 'void' ? L('退回','Refunded') : '0'));
-      html += '<div class="bcard"><div class="hd"><b>#'+b.id+'</b><span style="margin-left:auto">'+stTag+'</span></div>'+
+      html += '<div class="bcard" data-act="betDetail" data-ticket="'+esc(b.id)+'" style="cursor:pointer"><div class="hd"><b>#'+b.id+'</b><span style="margin-left:auto">'+stTag+'</span></div>'+
         '<div class="m">'+(m ? tname(m.h)+' vs '+tname(m.a) : L('赛事已下架','Match removed')+' · '+esc(first.mid || ''))+(b.items.length>1?'<span class="tag">+'+ (b.items.length-1) +'</span>':'')+'</div>'+
         '<div class="meta">'+(m ? lgName(m.lg)+' · ' : '')+L(mk.cn,mk.en)+' · '+(p?L(p.cn,p.en):'')+' @ '+n2(first.od)+' · '+ticketTypeOf(b)+'</div>'+
         '<div class="ft"><div><small>'+L('投注金额','Stake')+'</small><b>'+money(b.stake)+'</b></div>'+
@@ -1593,7 +1600,7 @@ function renderMe(){
     '<div class="balbox">'+
       '<div class="b"><small>'+L('账户余额','Balance')+'</small><b>'+money(state.balance)+'</b></div>'+
       '<div class="b"><small>'+L('待结算','Pending')+'</small><b>'+pending+'</b></div>'+
-      '<div class="b"><small>'+L('中奖记录','Won')+'</small><b>'+won+'</b></div>'+
+      '<div class="b" data-act="openWon" style="cursor:pointer"><small>'+L('中奖记录','Won')+'</small><b>'+won+'</b></div>'+
     '</div></section>';
 
   html += '<div class="quad" style="margin-top:12px">'+
@@ -1621,6 +1628,29 @@ function renderMe(){
           '<div class="rt" style="color:'+(r.amount>=0?'#5CF5B8':'#FF808C')+'">'+(r.amount>=0?'+':'')+money(r.amount)+'</div></div>';
       }).join('')+'</div>';
   }
+
+  /* 中奖记录（点击可查看注单详情） */
+  var wonList = state.bets.filter(function(b){ return b.status === 'won'; });
+  html += '<div class="card"><div class="sec-h" style="margin-bottom:6px"><span class="bar"></span><h2 style="font-size:14px">'+L('中奖记录','Winnings')+'</h2>'+
+    '<span class="cnt" data-act="openWon" style="cursor:pointer">'+wonList.length+' '+L('单 · 全部','all')+'</span></div>';
+  if(!wonList.length){
+    html += '<div style="padding:6px 0 8px;color:var(--t3);font-size:11.5px;line-height:1.8">'+L('还没有中奖记录。赛事结束、管理员在后台改好比分后，中奖注会立即结算并自动把奖金打到余额里，这里就能看到并可点开查看每注明细。','No wins yet. After admins enter the final score, winning tickets settle instantly, the payout lands in your balance, and the ticket shows up here.')+'</div>';
+  }else{
+    wonList.slice(0, 4).forEach(function(b){
+      var first = b.items[0] || {};
+      var m = matchById(first.mid);
+      html += '<div class="mrow" data-act="betDetail" data-ticket="'+esc(b.id)+'" style="cursor:pointer">'+
+        '<div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5CF5B8" stroke-width="1.7"><path d="M7 12.5l3.2 3L17 8.5"/><rect x="3.5" y="4" width="17" height="16" rx="4"/></svg></div>'+
+        '<div class="tx"><b>'+(m ? tname(m.h)+' vs '+tname(m.a) : L('赛事已下架','Match removed'))+'</b>'+
+          '<small>'+b.time+' · '+ticketTypeOf(b)+' · #'+b.id+'</small></div>'+
+        '<div class="rt" style="color:#5CF5B8">+'+money(b.ret)+'</div>'+
+        '<div style="margin-left:6px;color:var(--t3);font-size:14px">›</div></div>';
+    });
+    if(wonList.length > 4){
+      html += '<div class="mrow" data-act="openWon" style="cursor:pointer;justify-content:center"><div class="tx" style="text-align:center;color:var(--t2);font-size:11.5px">'+L('查看全部 '+(wonList.length)+' 条中奖记录','View all '+wonList.length+' wins')+' ›</div></div>';
+    }
+  }
+  html += '</div>';
 
   html += '<div class="card"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('投注管理','Betting')+'</h2></div>';
   [[L('当前投注','Pending bets'), pending],[L('历史投注','All bets'), state.bets.length],[L('已结算订单','Settled'), state.bets.length-pending],[L('中奖记录','Wins'), won]].forEach(function(r){
@@ -1664,12 +1694,70 @@ function openLedgerSheet(){
   openModal(html);
 }
 
+function betStatusTag(s){
+  if(s === 'pending') return '<span class="tag y">'+L('待结算','Pending')+'</span>';
+  if(s === 'won') return '<span class="tag g">'+L('已中奖','Won')+'</span>';
+  if(s === 'void') return '<span class="tag">'+L('已取消 · 退回本金','Void · refunded')+'</span>';
+  return '<span class="tag r">'+L('未中奖','Lost')+'</span>';
+}
+function betStatusText(s){
+  return s === 'pending' ? L('待结算','Pending') : (s === 'won' ? L('已中奖 · 奖金已到账','Won · paid') : (s === 'void' ? L('已取消 · 已退回本金','Void · refunded') : L('未中奖','Lost')));
+}
+/* 注单详情弹层：从投注记录、中奖记录都能点开 */
+function openBetDetailSheet(ticket){
+  var b = null;
+  state.bets.forEach(function(x){ if(String(x.id) === String(ticket)) b = x; });
+  if(!b){ toast(L('未找到该注单','Ticket not found')); return; }
+  var rows = b.items.map(function(it){
+    var m = matchById(it.mid);
+    var mk = (m ? marketsFor(m)[it.mk] : null) || { cn: (it.mk || '').toUpperCase(), en: (it.mk || '').toUpperCase(), picks: [] };
+    var p = null; (mk.picks || []).forEach(function(x){ if(x.k === it.pk) p = x; });
+    var sc = (m && m.sc) ? L('比分','Score') + ' ' + m.sc[0] + ' : ' + m.sc[1] : '';
+    return '<div class="sumrow"><span>'+(m ? tname(m.h)+' vs '+tname(m.a) : L('赛事已下架','Match removed'))+
+      '<br><small style="color:var(--t3);font-size:9.5px">'+(m ? lgName(m.lg)+' · ' : '')+L(mk.cn, mk.en)+' · '+(p ? L(p.cn,p.en) : it.pk)+(sc ? ' · '+sc : '')+'</small></span>'+
+      '<b style="font-family:Barlow">@ '+n2(it.od)+'</b></div>';
+  }).join('');
+  function line(k, v){ return '<div class="sumrow"><span>'+k+'</span><b style="font-family:Barlow;font-size:13px">'+v+'</b></div>'; }
+  var html = '<div class="sheet"><div class="sheet-h"><b>'+L('注单详情','Ticket detail')+'</b><button class="x" data-act="closeModal">✕</button></div>'+
+    '<div class="sheet-b">'+
+    line(L('注单编号','Ticket'), b.id)+
+    line(L('状态','Status'), betStatusTag(b.status))+
+    line(L('投注时间','Time'), '<span style="font-family:inherit;font-size:12px">'+b.time+'</span>')+
+    line(L('投注类型','Type'), ticketTypeOf(b))+
+    line(L('投注金额','Stake'), money(b.stake)+' '+L('积分','pts'))+
+    line(L('预计返还','Return'), money(b.ret)+' '+L('积分','pts'))+
+    line(L('结算结果','Settlement'), b.status === 'won' ? '<span style="color:#5CF5B8">+'+money(b.ret)+'</span>'
+      : (b.status === 'lost' ? '<span style="color:#FF808C">0</span>' : (b.status === 'void' ? L('退回本金','Refunded') : '—')))+
+    '<div style="margin-top:14px"><b style="font-size:12px;color:#EAF0F8">'+L('投注明细','Selections')+'</b></div>'+rows+
+    '</div><div class="sheet-f" style="display:flex"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('关闭','Close')+'</button></div></div>';
+  openModal(html);
+}
+/* 中奖记录弹层 */
+function openWonSheet(){
+  if(!state.user.loggedIn){ toast(L('请先登录','Please sign in')); go('login'); return; }
+  var won = state.bets.filter(function(b){ return b.status === 'won'; });
+  var rows = won.length ? won.map(function(b){
+    var first = b.items[0] || {};
+    var m = matchById(first.mid);
+    return '<div class="sumrow" data-act="betDetail" data-ticket="'+esc(b.id)+'" style="cursor:pointer">'+
+      '<span>'+(m ? tname(m.h)+' vs '+tname(m.a) : L('赛事已下架','Match removed'))+
+      '<br><small style="color:var(--t3);font-size:9.5px">'+b.time+' · '+ticketTypeOf(b)+(b.items.length>1?' · '+b.items.length+L(' 注',' legs'):'')+'</small></span>'+
+      '<b style="color:#5CF5B8;font-family:Barlow">+'+money(b.ret)+'</b></div>';
+  }).join('') : '<div style="color:var(--t3);font-size:12px;padding:10px 0">'+L('暂无中奖记录，结算后奖金会自动到账并显示在这里','No wins yet — payouts appear here after settlement')+'</div>';
+  var total = won.reduce(function(s, b){ return s + (+b.ret || 0); }, 0);
+  var html = '<div class="sheet"><div class="sheet-h"><b>'+L('中奖记录','Winnings')+'</b><button class="x" data-act="closeModal">✕</button></div>'+
+    '<div class="sheet-b">'+
+    '<div style="font-size:11px;color:var(--t3);margin:0 0 10px">'+L('共','Total')+' '+won.length+' '+L('单，累计奖金','tickets, won')+' <b style="color:#5CF5B8;font-family:Barlow">'+money(total)+'</b> '+L('积分（已入账，可在账单明细核对）','pts, already credited')+'</div>'+
+    rows+'</div><div class="sheet-f" style="display:flex"><button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('关闭','Close')+'</button></div></div>';
+  openModal(html);
+}
+
 /* 常见问题弹层 */
 function openFaqSheet(){
   var items = [
     [L('怎么开始投注？','How do I bet?'), L('注册登录后，在比赛详情里选玩法，加入投注单，输入积分金额确认投注。未登录不能投注。','Sign up, pick a market, add to slip, then confirm with points. You must be signed in.')],
     [L('积分从哪里来？','Where do points come from?'), L('注册不再赠送积分，账户初始余额为 0；需要投注请点「申请充值」联系平台管理员，由管理员在后台记账充值。积分不可兑换现金。','New accounts start at 0 points. Use “Top up request” to ask an admin, who credits points from the console. Points are not cashable.')],
-    [L('中奖什么时候到账？','When is a win paid?'), L('赛事结束由管理员在后台标记中奖，奖金自动入账并生成账单流水；取消赛事会退回本金。','Admins settle tickets after matches; winnings are credited automatically and logged. Void matches refund the stake.')],
+    [L('中奖什么时候到账？','When is a win paid?'), L('赛事结束后，管理员在后台把状态改为「已结束」并填好最终比分，系统会立刻按比分结算所有注单：中奖的注单奖金直接打到余额并生成「中奖派奖」流水，未中的注单标记为未中奖。串关需要所有场次都中才算中奖。可在「我的 → 中奖记录」点开每张注单查看明细。','After admins enter the final score, tickets settle automatically: winners are credited and logged, losers are marked lost. Parlays need every leg to win. See “Me → Winnings” for details.')],
     [L('换设备后数据还在吗？','Is my data kept on other devices?'), L('账号、余额、投注、账单都存在平台数据库，用同一账号登录即可看到。','Everything is stored server-side; sign in with the same account anywhere.')]
   ];
   var html = '<div class="sheet"><div class="sheet-h"><b>'+L('常见问题','FAQ')+'</b><button class="x" data-act="closeModal">✕</button></div>'+
@@ -2061,6 +2149,8 @@ document.addEventListener('click', function(e){
   if(act === 'placeBet'){ placeBet(); return; }
   if(act === 'toastPick'){ toast(L('请先选择比赛玩法','Select a market first')); return; }
   if(act === 'openLedger'){ openLedgerSheet(); return; }
+  if(act === 'openWon'){ openWonSheet(); return; }
+  if(act === 'betDetail'){ openBetDetailSheet(el.getAttribute('data-ticket')); return; }
   if(act === 'openFaq'){ openFaqSheet(); return; }
   if(act === 'openPwd'){ openPwdSheet(); return; }
   if(act === 'savePwd'){ savePwd(); return; }

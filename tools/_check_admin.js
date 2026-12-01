@@ -112,9 +112,10 @@ function matchesView(){
     return '<tr data-id="' + esc(m.id) + '">' +
       '<td class="muted">' + esc(m.id) + '</td>' +
       '<td><select data-f="lg" style="width:96px">' + LEAGUES.map(function(l){ return opt(l[0], l[1], m.lg); }).join('') + '</select></td>' +
-      '<td>' + esc(m.h) + ' vs ' + esc(m.a) + '</td>' +
+      '<td>' + esc(teamCn(m.h)) + ' <span class="muted" style="font-size:11px">vs</span> ' + esc(teamCn(m.a)) +
+        '<div class="muted" style="font-size:11px;line-height:1.5">' + esc(m.h + ' vs ' + m.a) + (m.venue ? ' · ' + esc(m.venue) : '') + '</div></td>' +
       '<td><select data-f="st" style="width:90px">' + opt('up','未开始',m.st) + opt('live','进行中',m.st) + opt('ft','已结束',m.st) + '</select></td>' +
-      '<td><input data-f="sc" class="odds-input" style="width:58px" value="' + (m.sc ? m.sc[0] + ':' + m.sc[1] : '') + '" placeholder="0:0"></td>' +
+      '<td><input data-f="sc" class="odds-input" style="width:62px" value="' + (m.sc ? m.sc[0] + ':' + m.sc[1] : '') + '" placeholder="0:0"></td>' +
       '<td><input data-f="min" class="odds-input" style="width:48px" value="' + (m.min || 0) + '"></td>' +
       '<td><input data-f="time" style="width:62px" value="' + esc(m.time) + '"></td>' +
       '<td><input data-f="oh" class="odds-input" value="' + esc(o.h == null ? '' : o.h) + '"></td>' +
@@ -126,7 +127,9 @@ function matchesView(){
   }).join('');
   return '<div class="bar" style="margin-bottom:10px">' +
       '<button class="btn btn-p" id="addMatch">＋ 新增比赛</button>' +
-      '<span class="hint">主胜 / 平 / 客胜 赔率可直接在表格里改，改完点保存；让球、大小球点“赔率”设置</span></div>' +
+      '<button class="btn btn-o" id="parlayBtn">串关赔率</button>' +
+      '<button class="btn btn-o" id="settleBtn">一键结算</button>' +
+      '<span class="hint">主胜 / 平 / 客胜 赔率可直接在表格里改，改完点保存；比分按「主:客」填写，状态改为「已结束」并保存后，中奖注会自动派奖到账</span></div>' +
     '<div class="card"><div class="card-hd"><b>赛事列表</b><div class="sp"></div>' +
     '<span class="muted" style="font-size:11.5px">共 ' + state.matches.length + ' 场</span></div>' +
     '<div style="max-height:56vh;overflow:auto"><table><thead><tr><th>编号</th><th>联赛</th><th>对阵</th><th>状态</th><th>比分</th><th>分钟</th><th>开赛</th><th>主胜</th><th>平</th><th>客胜</th><th>操作</th></tr></thead>' +
@@ -341,7 +344,66 @@ function openBetDetail(b){
   bindOverlay();
 }
 
-/* ---------- 赔率设置弹窗 ---------- */
+/* ---------- 串关赔率设置 ---------- */
+function openParlayModal(){
+  api('/api/admin/parlay').then(function(cfg){
+    var enabled = !!(cfg && cfg.enabled);
+    var bonus = (cfg && cfg.bonus) || {};
+    function row(n){
+      var v = bonus[String(n)];
+      return '<div class="field"><label>' + n + ' 串 1 加成（%）</label>' +
+        '<input class="odds-input" id="pb' + n + '" type="number" min="0" max="200" step="1" value="' + (v == null ? '' : v) + '" placeholder="例如 ' + (n * 5) + '"></div>';
+    }
+    var html = '<style>.sww{position:relative;width:44px;height:24px;border-radius:99px;background:rgba(255,255,255,.14);flex:0 0 auto;transition:background .18s}.sww input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}.sww b{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .18s}.sww input:checked~b{left:23px}.sww:has(input:checked){background:#22c55e}</style>' +
+      '<div class="overlay" data-close><div class="modal" style="max-width:560px" onclick="event.stopPropagation()">' +
+      '<div class="modal-hd"><b>串关（串赛）赔率</b><div class="sp"></div><button class="btn btn-o btn-s" data-closebtn>关闭</button></div>' +
+      '<div class="modal-bd">' +
+        '<div class="hint" style="margin-bottom:12px;line-height:1.7">串关返还 = 投注金额 × 各场赔率相乘 ×（1 + 对应串数加成）。单关不受影响。填 0 或不填表示该档无加成；保存后前台立即按新规则显示预计返还，下注时由服务端按同一规则计算。</div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:10px;margin-bottom:12px">' +
+          '<div><div style="font-size:13px;font-weight:600">启用串关加成</div>' +
+          '<div class="hint" style="margin-top:2px">关闭时串关只按赔率相乘计算，不加成</div></div>' +
+          '<label class="sww"><input type="checkbox" id="pbOn"' + (enabled ? ' checked' : '') + '><b></b></label></div>' +
+        '<div class="row2">' + row(2) + row(3) + '</div>' +
+        '<div class="row2">' + row(4) + row(5) + '</div>' +
+        '<div class="row2">' + row(6) + '</div>' +
+        '<div id="pbPreview" class="hint" style="margin-top:6px;line-height:1.7"></div>' +
+        '<div class="err" id="pbErr"></div>' +
+      '</div>' +
+      '<div class="modal-ft"><button class="btn btn-o" data-closebtn>取消</button>' +
+      '<button class="btn btn-p" id="pbSave">保存</button></div></div></div>';
+    document.getElementById('modal-root').innerHTML = html;
+    bindOverlay();
+    function preview(){
+      var n = 3, odds = 2, stake = 100;
+      var pct = Number(document.getElementById('pb' + n).value) || 0;
+      var on = document.getElementById('pbOn').checked;
+      var base = stake * Math.pow(odds, n);
+      var paid = on ? base * (1 + pct / 100) : base;
+      document.getElementById('pbPreview').textContent =
+        '示例：' + n + ' 串 1，三场赔率均 2.00，投 ' + stake + ' 分 → 基础 ' + fmt(base) +
+        (on && pct > 0 ? '，加成 ' + pct + '% → 返还 ' + fmt(Math.round(paid)) : '，加成未启用 → 返还 ' + fmt(Math.round(base)));
+    }
+    [2,3,4,5,6].forEach(function(n){ var el = document.getElementById('pb' + n); if(el) el.oninput = preview; });
+    document.getElementById('pbOn').onchange = preview;
+    preview();
+    document.getElementById('pbSave').onclick = function(){
+      var body = { enabled: document.getElementById('pbOn').checked, bonus: {} };
+      [2,3,4,5,6,7,8].forEach(function(n){
+        var el = document.getElementById('pb' + n);
+        if(!el) return;
+        var v = Number(el.value);
+        body.bonus[String(n)] = Number.isFinite(v) && v > 0 ? Math.min(200, v) : 0;
+      });
+      api('/api/admin/parlay', {method:'PUT', body: JSON.stringify(body)})
+        .then(function(){ closeModal(); toastNote('串关赔率已保存'); })
+        .catch(function(err){ document.getElementById('pbErr').textContent = err.message; });
+    };
+  }).catch(function(err){ alert('读取串关设置失败：' + err.message); });
+}
+function toastNote(msg){
+  var t = document.getElementById('parlayBtn');
+  if(t){ t.textContent = msg; setTimeout(function(){ t.textContent = '串关赔率'; }, 1600); }
+}
 function openOddsModal(m){
   var o = m.o || {};
   var ah = o.ah || [1.9, 2.0];
@@ -522,6 +584,21 @@ function bind(){
   });
   var addBtn = document.getElementById('addMatch');
   if(addBtn) addBtn.onclick = openAddModal;
+  var parlayBtn = document.getElementById('parlayBtn');
+  if(parlayBtn) parlayBtn.onclick = openParlayModal;
+  var settleBtn = document.getElementById('settleBtn');
+  if(settleBtn) settleBtn.onclick = function(){
+    if(!confirm('按已结束赛事的比分，把当前所有待结算注单结算一遍？中奖注会自动派奖到账。')) return;
+    settleBtn.textContent = '结算中…';
+    api('/api/admin/settle', {method:'POST', body: JSON.stringify({})})
+      .then(function(s){
+        settleBtn.textContent = '一键结算';
+        alert('共检查 ' + s.checked + ' 单：中奖 ' + s.won + ' 单（派奖 ' + fmt(s.paid) + ' 分），未中 ' + s.lost + ' 单' +
+          (s.waiting ? '，待定 ' + s.waiting + ' 单（比赛未结束或含无法自动判定的玩法）' : ''));
+        loadBets(); loadLedger(); loadStats();
+      })
+      .catch(function(err){ settleBtn.textContent = '一键结算'; alert(err.message); });
+  };
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-save]'), function(btn){
     btn.onclick = function(){
@@ -543,7 +620,20 @@ function bind(){
       var m = state.matches.filter(function(x){ return x.id === id; })[0] || {};
       body.o = Object.assign({}, (m.o || {}), odds);
       api('/api/admin/matches/' + encodeURIComponent(id), {method:'PATCH', body: JSON.stringify(body)})
-        .then(function(){ btn.textContent = '已保存'; setTimeout(function(){ btn.textContent = '保存'; }, 1200); loadStats(); })
+        .then(function(r){
+          btn.textContent = '已保存';
+          setTimeout(function(){ btn.textContent = '保存'; }, 1200);
+          loadStats();
+          if(r && r.settle){
+            var s = r.settle;
+            if(s.checked){
+              alert('结算完成：中奖 ' + s.won + ' 单（派奖 ' + fmt(s.paid) + ' 分），未中 ' + s.lost + ' 单' +
+                (s.waiting ? '，还有 ' + s.waiting + ' 单等待其他比赛结束或需人工处理' : ''));
+              loadBets(); loadLedger(); loadStats();
+            }
+          }
+          loadMatches();
+        })
         .catch(function(err){ alert(err.message); });
     };
   });

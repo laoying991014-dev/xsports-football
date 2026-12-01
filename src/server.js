@@ -385,21 +385,163 @@ function computeReturn(stake, items, p) {
 /* 服务端核对赔率：胜平负 / 让球 / 大小球 以数据库赔率为准，赛事不存在则拒单 */
 async function resolveOdds(items) {
   const ids = Array.from(new Set(items.map((i) => (i && i.mid) || '').filter(Boolean)));
-  const { rows } = await pool.query('select id, odds from matches where id = any($1::text[])', [ids]);
-  const map = new Map(rows.map((r) => [r.id, r.odds || {}]));
+  const { rows } = await pool.query('select id, odds, st from matches where id = any($1::text[])', [ids]);
+  const map = new Map(rows.map((r) => [r.id, r]));
   const out = [];
   for (const it of items) {
     if (!it || !it.mid) return null;
-    const o = map.get(String(it.mid));
-    if (!o) return null;
+    const row = map.get(String(it.mid));
+    if (!row) return null;
+    if (row.st === 'ft' || row.st === 'finished') return 'ended'; // 已结束赛事不再接受投注
+    const o = row.odds || {};
     let od = Number(it.od);
     if (it.mk === '1x2') od = Number(o[it.pk]);
-    else if (it.mk === 'ah' && Array.isArray(o.ah)) od = Number(o[it.pk === 'h' ? 0 : 1]);
-    else if (it.mk === 'ou' && Array.isArray(o.ou)) od = Number(o[it.pk === 'over' ? 0 : 1]);
+    else if (it.mk === 'ah' && Array.isArray(o.ah)) od = Number(o.ah[it.pk === 'h' ? 0 : 1]);
+    else if (it.mk === 'ou' && Array.isArray(o.ou)) od = Number(o.ou[it.pk === 'over' ? 0 : 1]);
     if (!Number.isFinite(od) || od < 1 || od > 200) return null;
     out.push({ mk: String(it.mk || ''), pk: String(it.pk || ''), mid: String(it.mid), od });
   }
   return out;
+}
+
+/* 盘口数值解析：支持 "2.5"、"2/2.5"、"3" 等写法，区间取均值 */
+function normLine(s) {
+  const t = String(s == null ? '' : s).trim();
+  if (!t) return null;
+  const parts = t.split('/').map((x) => parseFloat(x)).filter((x) => Number.isFinite(x));
+  if (!parts.length) return null;
+  return parts.reduce((a, b) => a + b, 0) / parts.length;
+}
+
+/* 单注结算：win / lose / push（走盘退款该注）/ unknown（无法判定，留给人工） */
+function legResult(it, match) {
+  if (!match) return 'unknown';
+  const sh = Number(match.sc_h);
+  const sa = Number(match.sc_a);
+  const mk = String((it && it.mk) || '');
+  const pk = String((it && it.pk) || '');
+  const o = match.odds || {};
+  const diff = sh - sa;
+  const total = sh + sa;
+  if (mk === '1x2') {
+    if (pk === 'h') return diff > 0 ? 'win' : 'lose';
+    if (pk === 'd') return diff === 0 ? 'win' : 'lose';
+    if (pk === 'a') return diff < 0 ? 'win' : 'lose';
+    return 'unknown';
+  }
+  if (!Number.isFinite(sh) || !Number.isFinite(sa)) return 'unknown';
+  if (mk === 'ah') {
+    const hcap = normLine(o.ahl);
+    if (hcap === null) return 'unknown';
+    const margin = pk === 'h' ? diff + hcap : -diff - hcap;
+    if (margin > 0) return 'win';
+    if (margin < 0) return 'lose';
+    return 'push';
+  }
+  if (mk === 'ou') {
+    const line = normLine(o.oul);
+    if (line === null) return 'unknown';
+    if (total > line) return pk === 'over' ? 'win' : 'lose';
+    if (total < line) return pk === 'under' ? 'win' : 'lose';
+    return 'push';
+  }
+  if (mk === 'goals') {
+    if (pk === 'gx' || pk === 'g7') return total >= 7 ? 'win' : 'lose';
+    const n = Number(String(pk).replace('g', ''));
+    if (!Number.isFinite(n)) return 'unknown';
+    return total === n ? 'win' : 'lose';
+  }
+  if (mk === 'score') {
+    const d = String(pk).replace('s', '');
+    const h = Number(d[0]);
+    const a = Number(d[1]);
+    if (!Number.isFinite(h) || !Number.isFinite(a)) return 'unknown';
+    return h === sh && a === sa ? 'win' : 'lose';
+  }
+  return 'unknown';
+}
+
+/* 改状态 + 自动派奖 / 退单（可逆，重复调用不会重复记账） */
+async function applyBetStatus(bet, status) {
+  await pool.query('update bets set status = $1 where id = $2', [status, bet.id]);
+  const uid = bet.client || '';
+  let balance = null;
+  if (!uid) return balance;
+  await ensureUser(uid);
+  const sumOf = async (kind) => {
+    const r = await pool.query('select coalesce(sum(amount),0)::numeric as s from ledger where ref = $1 and kind = $2', [bet.ticket, kind]);
+    return Number(r.rows[0].s);
+  };
+  const adjust = async (delta) => {
+    const upd = await pool.query('update users set balance = balance + $2 where uid = $1 returning balance', [uid, delta]);
+    return Number(upd.rows[0].balance);
+  };
+  const paid = await sumOf('payout');
+  const refunded = await sumOf('refund');
+  const ret = Number(bet.ret);
+  const stake = Number(bet.stake);
+  if (status === 'won' && ret > 0 && paid <= 0) {
+    balance = await adjust(ret);
+    await writeLedger(uid, 'payout', ret, balance, bet.ticket, '中奖派发');
+  } else if (status !== 'won' && paid > 0) {
+    balance = await adjust(-paid);
+    await writeLedger(uid, 'payout', -paid, balance, bet.ticket, '派奖冲正');
+  }
+  if (status === 'void' && refunded <= 0 && stake > 0) {
+    balance = await adjust(stake);
+    await writeLedger(uid, 'refund', stake, balance, bet.ticket, '取消退单返还本金');
+  } else if (status !== 'void' && refunded > 0) {
+    balance = await adjust(-refunded);
+    await writeLedger(uid, 'refund', -refunded, balance, bet.ticket, '退单冲正');
+  }
+  return balance;
+}
+
+/* 自动结算：把所有待结算单按已结束赛事的比分判定，中奖自动派奖 */
+async function settlePendingBets() {
+  const { rows: bets } = await pool.query("select * from bets where status = 'pending' order by id");
+  const summary = { checked: bets.length, won: 0, lost: 0, waiting: 0, paid: 0, tickets: [] };
+  if (!bets.length) return summary;
+  const mids = new Set();
+  for (const b of bets) for (const it of b.items || []) if (it && it.mid) mids.add(String(it.mid));
+  const { rows: ms } = await pool.query('select id, st, sc_h, sc_a, odds from matches where id = any($1::text[])', [Array.from(mids)]);
+  const mmap = new Map(ms.map((m) => [m.id, m]));
+  const cfg = await getSetting('parlay');
+  for (const b of bets) {
+    const items = b.items || [];
+    if (!items.length) continue;
+    const results = items.map((it) => {
+      const m = mmap.get(String(it.mid));
+      if (!m || (m.st !== 'ft' && m.st !== 'finished')) return 'unknown';
+      return legResult(it, m);
+    });
+    if (results.some((r) => r === 'unknown')) { summary.waiting += 1; continue; }
+    if (results.some((r) => r === 'lose')) {
+      await applyBetStatus(b, 'lost');
+      summary.lost += 1;
+      summary.tickets.push({ ticket: b.ticket, status: 'lost' });
+      continue;
+    }
+    const push = results.filter((r) => r === 'push').length;
+    if (!push) {
+      const bal = await applyBetStatus(b, 'won');
+      summary.won += 1;
+      summary.paid += Number(b.ret);
+      summary.tickets.push({ ticket: b.ticket, status: 'won', ret: Number(b.ret) });
+    } else {
+      let stake = Number(b.stake) || 0;
+      const legs = items.map((it, i) => ({ od: results[i] === 'win' ? (Number(it.od) || 0) : 1 }));
+      const ret = computeReturn(stake, legs, cfg);
+      const patched = Object.assign({}, b, { ret: ret === null ? 0 : ret });
+      await pool.query('update bets set ret = $1 where id = $2', [patched.ret, b.id]);
+      const bal = await applyBetStatus(patched, 'won');
+      summary.won += 1;
+      summary.paid += patched.ret;
+      summary.tickets.push({ ticket: b.ticket, status: 'won', ret: patched.ret });
+    }
+  }
+  summary.paid = Math.round(summary.paid * 100) / 100;
+  return summary;
 }
 app.post('/api/bets', requirePlayer, async (req, res, next) => {
   try {
@@ -414,6 +556,7 @@ app.post('/api/bets', requirePlayer, async (req, res, next) => {
     if (amount > balance) return res.status(400).json({ error: '积分不足，请联系平台管理员充值' });
     const cfg = await getSetting('parlay');
     const resolved = await resolveOdds(items);
+    if (resolved === 'ended') return res.status(400).json({ error: '该赛事已结束，无法投注' });
     if (!resolved) return res.status(400).json({ error: '赛事或赔率已变化，请刷新页面后重试' });
     const retNum = computeReturn(amount, resolved, cfg);
     if (retNum === null) return res.status(400).json({ error: '赔率数据异常，请刷新页面后重试' });
@@ -532,7 +675,14 @@ app.patch('/api/admin/matches/:id', requireAdmin, async (req, res, next) => {
     if (!fields.length) return res.status(400).json({ error: 'nothing to update' });
     values.push(req.params.id);
     const { rowCount } = await pool.query(`update matches set ${fields.join(', ')} where id = $${values.length}`, values);
-    res.json({ ok: rowCount > 0 });
+    let settle = null;
+    if (rowCount > 0) {
+      const { rows } = await pool.query('select st, sc_h, sc_a from matches where id = $1', [req.params.id]);
+      if (rows.length && (rows[0].st === 'ft' || rows[0].st === 'finished') && rows[0].sc_h !== null) {
+        settle = await settlePendingBets();
+      }
+    }
+    res.json({ ok: rowCount > 0, settle });
   } catch (e) { next(e); }
 });
 
@@ -590,6 +740,13 @@ app.post('/api/admin/matches', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+app.post('/api/admin/settle', requireAdmin, async (req, res, next) => {
+  try {
+    const summary = await settlePendingBets();
+    res.json(Object.assign({ ok: true }, summary));
+  } catch (e) { next(e); }
+});
+
 app.delete('/api/admin/matches/:id', requireAdmin, async (req, res, next) => {
   try {
     const { rowCount } = await pool.query('delete from matches where id = $1', [req.params.id]);
@@ -620,43 +777,7 @@ app.patch('/api/admin/bets/:id', requireAdmin, async (req, res, next) => {
     const { rows } = await pool.query('select * from bets where id = $1', [req.params.id]);
     if (!rows.length) return res.status(404).json({ error: '投注单不存在' });
     const bet = rows[0];
-    const before = bet.status;
-    await pool.query('update bets set status = $1 where id = $2', [status, req.params.id]);
-
-    const uid = bet.client || '';
-    let balance = null;
-    if (uid) {
-      await ensureUser(uid);
-      const sumOf = async (kind) => {
-        const r = await pool.query('select coalesce(sum(amount),0)::numeric as s from ledger where ref = $1 and kind = $2', [bet.ticket, kind]);
-        return Number(r.rows[0].s);
-      };
-      const adjust = async (delta) => {
-        const upd = await pool.query('update users set balance = balance + $2 where uid = $1 returning balance', [uid, delta]);
-        return Number(upd.rows[0].balance);
-      };
-      const paid = await sumOf('payout');
-      const refunded = await sumOf('refund');
-      const ret = Number(bet.ret);
-      const stake = Number(bet.stake);
-
-      // 中奖派奖（可逆：改回其他状态时自动冲正）
-      if (status === 'won' && ret > 0 && paid <= 0) {
-        balance = await adjust(ret);
-        await writeLedger(uid, 'payout', ret, balance, bet.ticket, '中奖派发');
-      } else if (status !== 'won' && paid > 0) {
-        balance = await adjust(-paid);
-        await writeLedger(uid, 'payout', -paid, balance, bet.ticket, '派奖冲正');
-      }
-      // 退单返还本金（可逆）
-      if (status === 'void' && refunded <= 0 && stake > 0) {
-        balance = await adjust(stake);
-        await writeLedger(uid, 'refund', stake, balance, bet.ticket, '取消退单返还本金');
-      } else if (status !== 'void' && refunded > 0) {
-        balance = await adjust(-refunded);
-        await writeLedger(uid, 'refund', -refunded, balance, bet.ticket, '退单冲正');
-      }
-    }
+    const balance = await applyBetStatus(bet, status);
     res.json({ ok: true, balance });
   } catch (e) { next(e); }
 });
