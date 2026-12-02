@@ -207,6 +207,7 @@ function matchesView(){
       '<button class="btn btn-o" id="parlayBtn">串关赔率</button>' +
       '<button class="btn btn-o" id="settleBtn">一键结算</button>' +
       '<button class="btn btn-o" id="syncBtn">同步真实赛事</button>' +
+      '<button class="btn btn-o" id="resultsBtn">结算同步</button>' +
       '<span class="hint">主胜 / 平 / 客胜 赔率可直接在表格里改，改完点保存；比分按「主:客」填写，状态改为「已结束」并保存后，中奖注会自动派奖到账</span></div>' +
     '<div class="card"><div class="card-hd"><b>赛事列表</b><div class="sp"></div>' +
     '<span class="muted" style="font-size:11.5px">共 ' + state.matches.length + ' 场</span></div>' +
@@ -664,6 +665,23 @@ function bind(){
   if(addBtn) addBtn.onclick = openAddModal;
   var parlayBtn = document.getElementById('parlayBtn');
   if(parlayBtn) parlayBtn.onclick = openParlayModal;
+  var resultsBtn = document.getElementById('resultsBtn');
+  if(resultsBtn) resultsBtn.onclick = function(){
+    resultsBtn.textContent = '结算中…';
+    api('/api/admin/results', {method:'POST', body: JSON.stringify({})})
+      .then(function(s){
+        resultsBtn.textContent = '结算同步';
+        if(!s.ok){ alert('结算同步失败：' + (s.error || '未知错误')); return; }
+        var lines = (s.updated || []).map(function(x){ return x.home + ' ' + x.score + ' ' + x.away; });
+        var settle = s.settle || {};
+        alert('比分回写 ' + (s.updated ? s.updated.length : 0) + ' 场' +
+          (lines.length ? '\n' + lines.join('\n') : '') +
+          '\n自动结算：中奖 ' + (settle.won || 0) + ' 张，未中 ' + (settle.lost || 0) + ' 张，派奖 ' + (settle.paid || 0) + ' 积分' +
+          (s.note ? '\n' + s.note : ''));
+        loadMatches().then(function(){ loadStats(); });
+      })
+      .catch(function(err){ resultsBtn.textContent = '结算同步'; alert(err.message); });
+  };
   var syncBtn = document.getElementById('syncBtn');
   if(syncBtn) syncBtn.onclick = function(){
     syncBtn.textContent = '同步中…';

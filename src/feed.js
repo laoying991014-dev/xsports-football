@@ -297,4 +297,102 @@ async function syncFixtures(pool, opts) {
   return Object.assign({ ok: true }, summary);
 }
 
-module.exports = { syncFixtures, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
+/* ---------------- 自动比分回写（api-football 免费额度 100 次/天） ---------------- */
+const LEAGUE_IDS = { 39: 'EPL', 140: 'LALIGA', 135: 'SERIEA', 78: 'BUNDES', 61: 'LIGUE1', 2: 'UCL', 1: 'WORLDCUP' };
+const FINISHED = new Set(['FT', 'AET', 'PEN']);
+const STOP = new Set(['fc', 'cf', 'afc', 'ac', 'ssc', 'as', 'sk', 'fk', 'cd', 'ud', 'ca', 'sc', 'club', 'calcio', 'de', 'sv', 'vfb', 'vfl', 'tsg', 'bsc', 'the']);
+
+function tokens(s) {
+  return norm(s).split(' ').filter((w) => w && !STOP.has(w));
+}
+
+function nameScore(a, b) {
+  const A = tokens(a), B = tokens(b);
+  if (!A.length || !B.length) return 0;
+  let inter = 0;
+  const setB = new Set(B);
+  A.forEach((t) => { if (setB.has(t)) inter += 1; });
+  return inter / Math.max(A.length, B.length);
+}
+
+function kickoffMs(day, time) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ''));
+  const t = /^(\d{2}):(\d{2})$/.exec(String(time || ''));
+  if (!m || !t) return null;
+  // day/time 是缅甸时间 UTC+6:30
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +t[1], +t[2]) - 390 * 60 * 1000;
+}
+
+function localDay(ms) {
+  const d = new Date(ms + 390 * 60 * 1000);
+  const pad = (n) => (n < 10 ? '0' + n : '' + n);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+async function syncResults(pool, opts) {
+  const key = (opts && opts.apiKey) || process.env.API_FOOTBALL_KEY || '';
+  if (!key) return { ok: false, error: '未配置 API_FOOTBALL_KEY' };
+  const nowMs = (opts && opts.now) || Date.now();
+  const { rows: all } = await pool.query("select id, lg, h, a, day, time, st from matches where st <> 'ft'");
+  const cand = [];
+  for (const m of all) {
+    const ms = kickoffMs(m.day, m.time);
+    if (ms == null) continue;
+    // 只关心“应该已经踢完”的：开球后 95 分钟到 8 小时之间
+    if (nowMs < ms + 95 * 60 * 1000) continue;
+    if (nowMs > ms + 8 * 60 * 60 * 1000) continue;
+    cand.push({ id: m.id, lg: m.lg, h: m.h, a: m.a, ms, home: m.h, away: m.a });
+  }
+  if (!cand.length) return { ok: true, updated: [], requests: 0, note: '当前没有待结算的赛事' };
+
+  const dates = Array.from(new Set(cand.map((c) => localDay(c.ms)))).slice(0, 2);
+  const { rows: teams } = await pool.query('select id, cn, en from teams');
+  const tmap = new Map(teams.map((t) => [t.id, t]));
+
+  let requests = 0, remaining = null;
+  const updated = [];
+  for (const date of dates) {
+    let body, res;
+    try {
+      res = await fetch(`https://v3.football.api-sports.io/fixtures?date=${date}`, { headers: { 'x-apisports-key': key } });
+      body = await res.json();
+      requests += 1;
+    } catch (e) {
+      continue;
+    }
+    const left = res.headers.get('x-ratelimit-requests-remaining');
+    if (left) remaining = Number(left);
+    if (!res.ok || !Array.isArray(body.response)) continue;
+
+    for (const fx of body.response) {
+      const lg = LEAGUE_IDS[fx.league && fx.league.id];
+      if (!lg) continue;
+      const short = fx.fixture && fx.fixture.status && fx.fixture.status.short;
+      if (!FINISHED.has(short)) continue;
+      if (!fx.goals || fx.goals.home == null || fx.goals.away == null) continue;
+      const ms = Date.parse(fx.fixture.date);
+      let best = null, bestScore = 0;
+      for (const c of cand) {
+        if (c.lg !== lg) continue;
+        if (Math.abs(c.ms - ms) > 20 * 60 * 1000) continue;
+        const nHome = tmap.get(c.h), nAway = tmap.get(c.a);
+        const sc = nameScore(fx.teams.home.name, nHome && nHome.en) + nameScore(fx.teams.away.name, nAway && nAway.en);
+        if (sc > bestScore) { bestScore = sc; best = c; }
+      }
+      // 名字对不上时，若同联赛同时段只有唯一一场，也认
+      if (!best || bestScore < 0.8) {
+        const near = cand.filter((c) => c.lg === lg && Math.abs(c.ms - ms) <= 20 * 60 * 1000);
+        if (near.length === 1) best = near[0];
+      }
+      if (!best) continue;
+      await pool.query(
+        "update matches set st='ft', sc_h=$1, sc_a=$2, min=90 where id=$3 and st <> 'ft'",
+        [Number(fx.goals.home), Number(fx.goals.away), best.id]
+      );
+      updated.push({ id: best.id, lg, home: fx.teams.home.name, away: fx.teams.away.name, score: `${fx.goals.home}:${fx.goals.away}` });
+    }
+  }
+  return { ok: true, updated, requests, remaining, time: new Date().toISOString() };
+}
+
+module.exports = { syncFixtures, syncResults, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };

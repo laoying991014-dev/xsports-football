@@ -15,6 +15,7 @@ const COOKIE_NAME = 'xs_admin';
 const SESSION_TTL = 8 * 60 * 60 * 1000;
 const START_BALANCE = Number(process.env.START_BALANCE || 0);
 const ODDS_API_KEY = process.env.ODDS_API_KEY || '';
+const API_FOOTBALL_KEY = process.env.API_FOOTBALL_KEY || '';
 const SYNC_TOKEN = process.env.SYNC_TOKEN || 'xsp-sync-2026';
 const SYNC_INTERVAL_MS = Number(process.env.SYNC_INTERVAL_HOURS || 24) * 60 * 60 * 1000;
 
@@ -261,6 +262,7 @@ async function maybeSyncDaily() {
 
 app.get('/api/bootstrap', async (req, res, next) => {
   maybeSyncDaily();
+  maybeSyncResults();
   try {
     const [teams, matches, news, leagues, parlay] = await Promise.all([
       pool.query('select * from teams order by id'),
@@ -963,6 +965,48 @@ async function runSync(opts) {
   }
 }
 
+/* 自动比分回写 + 自动派奖：比赛结束约 95 分钟后，抓真实比分写库，再跑结算 */
+let resultsRunning = false;
+
+async function runResultsSync(force) {
+  if (resultsRunning) return { ok: false, error: '结算同步进行中' };
+  if (!API_FOOTBALL_KEY) return { ok: false, error: '未配置 API_FOOTBALL_KEY' };
+  resultsRunning = true;
+  try {
+    const summary = await feed.syncResults(pool, { apiKey: API_FOOTBALL_KEY });
+    if (summary && summary.ok) {
+      let settle = null;
+      if (summary.updated && summary.updated.length) {
+        settle = await settlePendingBets();
+        summary.settle = settle;
+      }
+      summary.checkedAt = new Date().toISOString();
+      await pool.query(
+        "insert into settings(key,value) values('results_last',$1) on conflict (key) do update set value = excluded.value",
+        [summary]
+      );
+      console.log('[results]', summary.updated ? summary.updated.length : 0, '场回写', settle ? JSON.stringify(settle).slice(0, 200) : '');
+    } else if (summary && summary.ok === false && force) {
+      console.error('[results]', summary.error);
+    }
+    return summary;
+  } catch (e) {
+    console.error('[results]', e.message);
+    return { ok: false, error: e.message };
+  } finally { resultsRunning = false; }
+}
+
+/* 有人访问时触发：45 分钟内不重复查（api-football 免费 100 次/天，一次最多 2 次请求） */
+async function maybeSyncResults() {
+  if (resultsRunning || !API_FOOTBALL_KEY) return;
+  try {
+    const last = await getSetting('results_last');
+    const ms = last && last.checkedAt ? new Date(last.checkedAt).getTime() : 0;
+    if (Date.now() - ms < 45 * 60 * 1000) return;
+    runResultsSync().catch(() => {});
+  } catch (e) { /* 忽略 */ }
+}
+
 /* 外部定时器用（免费方案：cron-job.org 每天打一次） */
 app.get('/api/cron/sync', async (req, res, next) => {
   try {
@@ -976,6 +1020,20 @@ app.get('/api/admin/sync', requireAdmin, async (req, res, next) => {
   try {
     const r = await pool.query("select value from settings where key = 'sync_last'");
     res.json({ configured: !!ODDS_API_KEY, last: r.rows[0] ? r.rows[0].value : null });
+  } catch (e) { next(e); }
+});
+
+app.get('/api/admin/results', requireAdmin, async (req, res, next) => {
+  try {
+    const r = await pool.query("select value from settings where key = 'results_last'");
+    res.json({ configured: !!API_FOOTBALL_KEY, last: r.rows[0] ? r.rows[0].value : null });
+  } catch (e) { next(e); }
+});
+
+app.post('/api/admin/results', requireAdmin, async (req, res, next) => {
+  try {
+    const summary = await runResultsSync(true);
+    res.json(summary);
   } catch (e) { next(e); }
 });
 
