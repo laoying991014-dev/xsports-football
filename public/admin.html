@@ -941,6 +941,10 @@ function load(){
     .catch(function(err){ if(err.message !== 'unauthorized') console.error(err); });
 }
 
+(function(){
+  var t = new URLSearchParams(location.search).get('tab');
+  if(t && ['matches','bets','users','ledger'].indexOf(t) >= 0) state.tab = t;
+})();
 api('/api/admin/session').then(function(s){
   if(s.loggedIn){ state.user = s.user; load(); } else { loginView(); }
 }).catch(function(){ loginView(); });
