@@ -279,7 +279,7 @@ function betsView(){
         opt('pending','待结算',b.status) + opt('won','已中奖',b.status) + opt('lost','未中',b.status) + opt('void','已取消',b.status) +
       '</select> <button class="btn btn-o btn-s" data-bdet="' + b.id + '">详情</button></td></tr>';
   }).join('');
-  return '<div class="card"><div class="card-hd"><b>投注记录</b><div class="sp"></div><span class="muted" style="font-size:11.5px">最新 ' + state.bets.length + ' 条</span></div>' +
+  return summary + '<div class="card"><div class="card-hd"><b>投注记录</b><div class="sp"></div><span class="muted" style="font-size:11.5px">最新 ' + state.bets.length + ' 条</span></div>' +
     '<div style="max-height:56vh;overflow:auto"><table><thead><tr><th>投注编号</th><th>用户（手机 / 编号）</th><th>投注选项</th><th>金额</th><th>预计返还</th><th>状态</th><th>时间</th><th>改状态 / 详情</th></tr></thead>' +
     '<tbody>' + rows + '</tbody></table></div></div>';
 }
