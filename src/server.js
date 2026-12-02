@@ -351,15 +351,17 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-/* GitHub Actions 每 5 分钟调用：保活 + 按 10 分钟节流同步竞彩赛果并结算 */
+/* GitHub Actions 每 5 分钟调用：推进比赛状态 + 保活 + 按 10 分钟节流同步竞彩赛果并结算 */
 app.get('/api/cron/tick', async (req, res) => {
   try {
     await pool.query('select 1');
   } catch (e) {
     return res.status(503).json({ ok: false, db: 'down', error: e.message });
   }
+  let phase = 0;
+  try { phase = await autoAdvanceMatches(); } catch (e) { /* 忽略单次失败 */ }
   const triggered = await maybeSyncJcResults(10 * 60 * 1000);
-  res.json({ ok: true, db: 'up', sync: triggered ? 'triggered' : 'skipped', time: new Date().toISOString() });
+  res.json({ ok: true, db: 'up', phase, sync: triggered ? 'triggered' : 'skipped', time: new Date().toISOString() });
 });
 
 /* 免费实例会休眠，靠“有人访问时检查是否超过 20 小时没同步”来实现每天自动更新 */
@@ -406,6 +408,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
   maybeSyncJcResults();
   maybeSyncLogos();
   maybeSyncStats();
+  try { await autoAdvanceMatches(); } catch (e) { /* 自动进程失败不影响页面 */ }
   try {
     const [teams, matches, news, leagues, parlay, statsRow] = await Promise.all([
       pool.query('select * from teams order by id'),
@@ -425,6 +428,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
       id: m.id, lg: m.lg, h: m.h, a: m.a, st: m.st, min: m.min || 0,
       sc: m.sc_h === null || m.sc_a === null ? null : [m.sc_h, m.sc_a],
       day: m.day, time: m.time, venue: m.venue, ref: m.ref, o: m.odds, jc: m.jc,
+      ko: kickoffTs(m),
       closed: (m.st === 'up' || m.st === 'live') && isClosed(m),
       closeAt: kickoffTs(m) === null ? null : new Date(kickoffTs(m) - CLOSE_BEFORE_MS).toISOString(),
     }));
@@ -571,6 +575,35 @@ function isClosed(row) {
   return ko !== null && Date.now() >= ko - CLOSE_BEFORE_MS;
 }
 
+/* 自动比赛进程：开赛=进行中，45'=中场，60'=下半场，95'=结束 */
+const HALF_MS = 45 * 60 * 1000;
+const SECOND_HALF_MS = 60 * 60 * 1000;
+const MATCH_END_MS = 95 * 60 * 1000;
+function autoPhase(row, now) {
+  const ko = kickoffTs(row);
+  if (ko === null) return null;
+  const el = now - ko;
+  if (el < 0) return { st: 'up', min: 0 };
+  if (el < HALF_MS) return { st: 'live', min: Math.max(1, Math.floor(el / 60000)) };
+  if (el < SECOND_HALF_MS) return { st: 'live', min: 45 };
+  if (el < MATCH_END_MS) return { st: 'live', min: Math.min(90, 46 + Math.floor((el - SECOND_HALF_MS) / 60000)) };
+  return { st: 'ft', min: 90 };
+}
+async function autoAdvanceMatches() {
+  const { rows } = await pool.query('select id, st, min, day, time from matches');
+  let changed = 0;
+  const now = Date.now();
+  for (const row of rows) {
+    if (row.st === 'ft' || row.st === 'finished') continue; // 已结束不回头
+    const target = autoPhase(row, now);
+    if (!target) continue;
+    if (row.st === target.st && Number(row.min || 0) === target.min) continue;
+    await pool.query('update matches set st = $1, min = $2 where id = $3', [target.st, target.min, row.id]);
+    changed += 1;
+  }
+  return changed;
+}
+
 /* 服务端核对赔率：胜平负 / 让球 / 大小球 以数据库赔率为准，赛事不存在则拒单 */
 async function resolveOdds(items) {
   const ids = Array.from(new Set(items.map((i) => (i && i.mid) || '').filter(Boolean)));
@@ -606,8 +639,10 @@ function normLine(s) {
 /* 单注结算：win / lose / push（走盘退款该注）/ unknown（无法判定，留给人工） */
 function legResult(it, match) {
   if (!match) return 'unknown';
+  if (match.sc_h === null || match.sc_a === null || match.sc_h === '' || match.sc_a === '') return 'unknown';
   const sh = Number(match.sc_h);
   const sa = Number(match.sc_a);
+  if (!Number.isFinite(sh) || !Number.isFinite(sa)) return 'unknown';
   const mk = String((it && it.mk) || '');
   const pk = String((it && it.pk) || '');
   const o = match.odds || {};

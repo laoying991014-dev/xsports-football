@@ -767,13 +767,27 @@ function pseudo(seed, i){ return (hash(seed + '|' + i) % 1000) / 1000; }
 function pickOdds(seed, i, base){ return +(base * (0.88 + pseudo(seed, i) * 0.34)).toFixed(2); }
 
 function matchById(id){ for(var i=0;i<MATCHES.length;i++){ if(MATCHES[i].id === id) return MATCHES[i]; } return null; }
-function liveMin(m){ return Math.min(90, (m.min || 0)); }
-
-function stateLabel(m){
-  if(m.st === 'live') return L('进行中','LIVE') + " <span data-min-for=\"" + m.id + "\">" + liveMin(m) + "'</span>" + (m.closed ? ' · ' + L('已封彩','Closed') : '');
+function liveMin(m){
+  if(m && m.ko){
+    var el = Date.now() - Number(m.ko);
+    if(el < 0) return 0;
+    if(el < 45*60000) return Math.max(1, Math.floor(el/60000));
+    if(el < 60*60000) return 45;
+    if(el < 95*60000) return Math.min(90, 46 + Math.floor((el - 60*60000)/60000));
+    return 90;
+  }
+  return Math.min(90, (m && m.min || 0));
+}
+function liveText(m){
+  if(liveMin(m) === 45) return L('中场休息','Half-time');
+  return L('进行中','LIVE') + " <span data-min-for=\"" + m.id + "\">" + liveMin(m) + "'</span>";
+}
+function stateLabelBody(m){
+  if(m.st === 'live') return liveText(m);
   if(m.st === 'up') return m.closed ? L('已封彩','Closed') : L('未开始','Upcoming');
   return L('已结束','Full time');
 }
+function stateLabel(m){ return '<span data-state-for="'+m.id+'">'+stateLabelBody(m)+'</span>'; }
 function stateClass(m){ return m.st === 'live' ? 'live' : (m.st === 'up' ? (m.closed ? 'closed' : 'up') : 'ft'); }
 function dayLabel(d){
   if(d === 'today') return L('今天','Today');
@@ -1130,7 +1144,7 @@ function renderHome(){
   html += '<section class="hero"><div class="stripes"></div><div class="ringc"></div>'+
     '<div class="hero-l"><div class="hero-top"><span class="pill pill-green">◆ '+L('今日焦点','MATCH OF THE DAY')+'</span>'+
     '<span>'+lgName(focus.lg)+'</span><span>·</span><span>'+fmtTime(focus)+'</span>'+
-    (focus.st === 'live' ? '<span class="pill-live"><i></i>'+L('进行中','LIVE')+" <span data-min-for=\""+focus.id+"\">"+liveMin(focus)+"'</span></span>" : (focus.closed ? '<span class="pill" style="color:#FFC14D">'+L('已封彩','Closed')+'</span>' : '<span class="pill">'+L('未开始','Upcoming')+'</span>'))+
+    (focus.st === 'live' ? '<span class="pill-live"><i></i>'+liveText(focus)+'</span>' : (focus.closed ? '<span class="pill" style="color:#FFC14D">'+L('已封彩','Closed')+'</span>' : '<span class="pill">'+L('未开始','Upcoming')+'</span>'))+
     '</div>'+
     '<div class="hsb">'+
       '<div class="hsb-team">'+crest(focus.h,56)+'<span class="nm">'+tname(focus.h)+'</span><span class="rl">'+L('主队','Home')+'</span></div>'+
@@ -1419,7 +1433,7 @@ function renderDetail(){
                    : '<div class="sb-sc pre">'+m.time+'</div>';
   html += '<section class="sboard"><div class="stripes"></div>'+
     '<div class="sb-top"><span class="mc-lg"><i></i>'+lgName(m.lg)+'</span><span>'+fmtTime(m)+'</span>'+
-      (m.st==='live'?'<span class="pill-live" style="margin-left:auto"><i></i>'+L('进行中','LIVE')+" <span data-min-for=\""+m.id+"\">"+liveMin(m)+"'</span></span>"
+      (m.st==='live'?'<span class="pill-live" style="margin-left:auto"><i></i>'+liveText(m)+'</span>'
         :(m.st==='up'?'<span class="pill" style="margin-left:auto">'+L('未开始','Upcoming')+'</span>'
         :'<span class="pill" style="margin-left:auto">'+L('已结束','Full time')+'</span>'))+'</div>'+
     '<div class="sb-main">'+
@@ -2419,12 +2433,15 @@ window.addEventListener('hashchange', function(){
   }
 });
 
-/* 实时比分分钟推进（仅前端展示，数据以服务端为准） */
+/* 比赛时间按开赛时间实时推进，状态由服务端每 5 分钟自动更新 */
 setInterval(function(){
-  MATCHES.forEach(function(m){ if(m.st === 'live'){ m.min = Math.min(90, (m.min || 0) + 1); } });
+  document.querySelectorAll('[data-state-for]').forEach(function(el){
+    var m = matchById(el.getAttribute('data-state-for'));
+    if(m && m.st === 'live') el.innerHTML = stateLabelBody(m);
+  });
   document.querySelectorAll('[data-min-for]').forEach(function(el){
     var m = matchById(el.getAttribute('data-min-for'));
-    if(m && m.st === 'live') el.textContent = liveMin(m) + "'";
+    if(m && m.st === 'live' && liveMin(m) !== 45) el.textContent = liveMin(m) + "'";
   });
 }, 30000);
 
