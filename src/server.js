@@ -247,7 +247,20 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+/* 免费实例会休眠，靠“有人访问时检查是否超过 20 小时没同步”来实现每天自动更新 */
+async function maybeSyncDaily() {
+  if (syncing || !ODDS_API_KEY) return;
+  try {
+    const r = await pool.query("select value from settings where key = 'sync_last'");
+    const last = r.rows[0] ? new Date(r.rows[0].value.time || 0).getTime() : 0;
+    if (Date.now() - last > 20 * 60 * 60 * 1000) {
+      runSync().then((s) => console.log('[sync-auto]', s && (s.ok ? 'ok' : s.error))).catch((e) => console.error('[sync-auto]', e.message));
+    }
+  } catch (e) { /* 忽略 */ }
+}
+
 app.get('/api/bootstrap', async (req, res, next) => {
+  maybeSyncDaily();
   try {
     const [teams, matches, news, leagues, parlay] = await Promise.all([
       pool.query('select * from teams order by id'),
