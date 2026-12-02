@@ -408,7 +408,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
     const logoMap = {};
     for (const t of teams.rows) {
       teamMap[t.id] = { cn: t.cn, en: t.en, ab: t.ab, c1: t.c1, c2: t.c2 };
-      if (t.logo) logoMap[t.id] = '/api/logo/' + t.id + '?v=2';
+      if (t.logo) logoMap[t.id] = '/api/logo/' + t.id + '?v=3';
     }
     const matchList = matches.rows.map((m) => ({
       id: m.id, lg: m.lg, h: m.h, a: m.a, st: m.st, min: m.min || 0,
