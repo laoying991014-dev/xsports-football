@@ -386,13 +386,15 @@ app.get('/api/bootstrap', async (req, res, next) => {
   maybeSyncJc();
   maybeSyncJcResults();
   maybeSyncLogos();
+  maybeSyncStats();
   try {
-    const [teams, matches, news, leagues, parlay] = await Promise.all([
+    const [teams, matches, news, leagues, parlay, statsRow] = await Promise.all([
       pool.query('select * from teams order by id'),
       pool.query('select * from matches where hidden is not true order by day, time'),
       pool.query('select * from news order by id'),
       pool.query('select value from settings where key = $1', ['leagues']),
       pool.query('select value from settings where key = $1', ['parlay']),
+      pool.query("select value from settings where key = 'stats_cache'"),
     ]);
     const teamMap = {};
     const logoMap = {};
@@ -417,6 +419,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
       scorers: (leagues.rows[0] && leagues.rows[0].value && leagues.rows[0].value.scorers) || [],
       leagues: await buildLeagues(matches.rows, teams.rows, labels),
       parlay: (parlay.rows[0] && parlay.rows[0].value) || { enabled: false, bonus: {} },
+      stats: (statsRow.rows[0] && statsRow.rows[0].value) || null,
       updatedAt: new Date().toISOString(),
     });
   } catch (e) {
@@ -1118,6 +1121,7 @@ app.get('/api/admin/ledger/:uid', requireAdmin, async (req, res, next) => {
 /* ---------------- 真实赛事同步（The Odds API） ---------------- */
 const feed = require('./feed');
 const jcFeed = require('./jc');
+const statsFeed = require('./stats');
 let lastSync = null;
 let syncing = false;
 
@@ -1341,6 +1345,20 @@ app.post('/api/admin/jcresults', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+app.get('/api/admin/stats', requireAdmin, async (req, res, next) => {
+  try {
+    const r = await pool.query("select value from settings where key = 'stats_last'");
+    res.json({ last: r.rows[0] ? r.rows[0].value : null });
+  } catch (e) { next(e); }
+});
+
+app.post('/api/admin/stats', requireAdmin, async (req, res, next) => {
+  try {
+    const summary = await runStats();
+    res.json(summary);
+  } catch (e) { next(e); }
+});
+
 app.post('/api/admin/results', requireAdmin, async (req, res, next) => {
   try {
     const summary = await runResultsSync(true);
@@ -1407,6 +1425,35 @@ async function maybeSyncJcResults() {
     const ms = last && last.time ? new Date(last.time).getTime() : 0;
     if (Date.now() - ms < 20 * 60 * 1000) return;
     runJcResults().catch(() => {});
+  } catch (e) { /* 忽略 */ }
+}
+
+let statsRunning = false;
+async function runStats() {
+  if (statsRunning) return { ok: false, error: '数据榜同步正在进行中' };
+  statsRunning = true;
+  try {
+    const { rows } = await pool.query("select ab, en, cn from teams where ab is not null and ab <> ''");
+    const cnMap = {};
+    for (const r of rows) {
+      cnMap[String(r.ab).toUpperCase()] = r.cn;
+      if (r.en) cnMap['N:' + String(r.en).trim().toLowerCase()] = r.cn;
+    }
+    const data = await statsFeed.syncAll(cnMap);
+    await setSetting('stats_cache', data);
+    await setSetting('stats_last', { time: new Date().toISOString(), leagues: data.leagues.length, errors: (data.errors || []).slice(0, 5) });
+    return { ok: true, leagues: data.leagues.length, errors: data.errors || [] };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  } finally { statsRunning = false; }
+}
+async function maybeSyncStats() {
+  if (statsRunning) return;
+  try {
+    const last = await getSetting('stats_last');
+    const ms = last && last.time ? new Date(last.time).getTime() : 0;
+    if (Date.now() - ms < 6 * 60 * 60 * 1000) return;
+    runStats().catch(() => {});
   } catch (e) { /* 忽略 */ }
 }
 

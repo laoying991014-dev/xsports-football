@@ -537,6 +537,8 @@ var state = {
   user: { loggedIn: false, uid: '', username: '', name: '', level: '' },
   tick: 0,
   admin: 'overview',
+  statsTab: 'table',
+  statsLg: 'EPL',
   authTab: 'login',
   authMode: 'phone'
 };
@@ -700,6 +702,9 @@ var STANDINGS = {};
 
 var SCORERS = [];
 
+/* 真实数据榜（ESPN 数据源，服务端缓存） */
+var STATS = { leagues: [], updatedAt: '' };
+
 /* 数据来源：服务端 API（独立数据库） */
 var DATA_OK = false;
 function applyBootstrap(d){
@@ -709,6 +714,10 @@ function applyBootstrap(d){
   if(d.news) NEWS = d.news;
   if(d.standings) STANDINGS = d.standings;
   if(d.scorers) SCORERS = d.scorers;
+  if(d.stats && d.stats.leagues && d.stats.leagues.length){
+    STATS = d.stats;
+    if(!STATS.leagues.some(function(x){ return x.k === state.statsLg; })) state.statsLg = STATS.leagues[0].k;
+  }
   if(d.parlay) PARLAY = d.parlay;
   /* 联赛标签以后台注册表为准：新联赛自动出现，不用改代码 */
   if(d.leagues && d.leagues.length) LEAGUES = d.leagues;
@@ -1262,53 +1271,96 @@ function renderLive(){
 }
 
 /* ---------------- 10. 视图：数据分析 ---------------- */
+function statLg(){
+  var list = STATS.leagues || [];
+  var cur = list.filter(function(x){ return x.k === state.statsLg; })[0];
+  return cur || list[0] || null;
+}
+function statLogo(url, size){
+  if(!url) return '';
+  return '<img src="'+url+'" width="'+size+'" height="'+size+'" style="width:'+size+'px;height:'+size+'px;object-fit:contain;flex:0 0 auto" loading="lazy" onerror="this.style.display=\'none\'">';
+}
+function n1(v){ return (Math.round(v*10)/10).toFixed(1); }
+
 function renderStats(){
-  var rows = STANDINGS.EPL;
+  var list = STATS.leagues || [];
+  var cur = statLg();
+  var tabs = [['table','联赛排名','Standings'],['scorers','射手榜','Scorers'],['defense','球队攻防','Team stats']];
   var html = '<main><div class="wrap"><div class="dbody">'+
     '<h1 style="margin:4px 0 12px;font-size:19px;font-weight:800">'+L('数据分析中心','Analytics centre')+'</h1>'+
-    '<div class="subtabs">'+
-      '<button class="on">'+L('联赛排名','Standings')+'</button>'+
-      '<button data-act="notice">'+L('射手榜','Scorers')+'</button>'+
-      '<button data-act="notice">'+L('球队攻防','Team stats')+'</button>'+
-    '</div>'+
-    '<div class="card" style="margin-top:12px"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span>'+
-      '<h2 style="font-size:14px">'+L('英超积分榜','Premier League table')+'</h2>'+
-      '<span class="more">'+L('第 15 轮','Round 15')+'</span></div>'+
-      '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球队','Team')+'</th><th>'+L('场','P')+'</th><th>'+L('胜','W')+'</th><th>'+L('平','D')+'</th><th>'+L('负','L')+'</th><th>'+L('进/失','GF/GA')+'</th><th>'+L('积分','Pts')+'</th></tr></thead><tbody>';
-  rows.forEach(function(r){
-    html += '<tr><td><b>'+(r[0]==='1'?'<span style="color:#00C878">1</span>':r[0])+'</b></td>'+
-      '<td><div style="display:flex;align-items:center;gap:8px">'+crest(r[1],22)+'<b>'+L(r[2],r[3])+'</b></div></td>'+
-      '<td>'+r[4]+'</td><td>'+r[5]+'</td><td>'+r[6]+'</td><td>'+r[7]+'</td><td>'+r[8]+' / '+r[9]+'</td>'+
-      '<td><b style="font-family:Barlow">'+r[10]+'</b></td></tr>';
-  });
-  html += '</tbody></table></div></div>';
-
-  html += '<div class="card"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span><h2 style="font-size:14px">'+L('射手榜','Top scorers')+'</h2></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球员','Player')+'</th><th>'+L('球队','Team')+'</th><th>'+L('进球','Goals')+'</th></tr></thead><tbody>';
-  SCORERS.forEach(function(s){
-    html += '<tr><td><b>'+s[0]+'</b></td><td><b>'+L(s[1],s[3])+'</b></td><td>'+L(s[2],s[4])+'</td><td><b style="font-family:Barlow;color:#00C878">'+s[5]+'</b></td></tr>';
-  });
-  html += '</tbody></table></div></div>';
-
-  html += '<div class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('联赛数据洞察','League insights')+'</h2></div><div class="igrid">'+
-    icard(L('场均射门','Shots per match'),'24.6',L('双方合计','Both teams combined'))+
-    icard(L('场均犯规','Fouls per match'),'21.8',L('联赛平均','League average'))+
-    icard(L('零封场次占比','Clean sheet share'),'27%',L('本赛季','This season'))+
-    icard(L('逆转取胜','Comeback wins'),'9',L('落后后取胜','Wins after trailing'))+
-    '</div></div>';
-
-  html += '<div class="card" style="margin-top:12px"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span><h2 style="font-size:14px">'+L('大小球分布','Over/Under distribution')+'</h2></div>';
-  [['0-1 '+L('球','goals'),18],['2 '+L('球','goals'),24],['3 '+L('球','goals'),31],['4+ '+L('球','goals'),27]].forEach(function(d){
-    html += '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--t2);margin-bottom:5px">'+
-      '<span>'+d[0]+'</span><span class="num">'+d[1]+'%</span></div>'+
-      '<div class="barwrap"><i class="l" style="width:'+d[1]+'%"></i></div></div>';
+    '<div class="subtabs">';
+  tabs.forEach(function(t){
+    html += '<button class="'+(state.statsTab===t[0]?'on':'')+'" data-act="statsTab" data-v="'+t[0]+'">'+L(t[1],t[2])+'</button>';
   });
   html += '</div>';
 
-  html += '<div class="notice">'+L('统计口径：全部来自平台赛事数据库。','All metrics come from the platform database.')+'</div>';
+  if(!list.length){
+    html += '<div class="card" style="margin-top:12px">'+emptyBlock(L('真实数据正在同步','Real data is syncing'), L('榜单来自公开赛事数据源，稍后刷新页面即可看到','Standings come from a live data feed; refresh in a moment'))+'</div></main></div></div>';
+    return html;
+  }
+
+  /* 联赛切换 */
+  html += '<div class="chips" style="padding:10px 0 2px">';
+  list.forEach(function(x){
+    html += '<button class="chip'+(cur && x.k===cur.k?' on':'')+'" data-act="statsLg" data-k="'+x.k+'">'+L(x.cn,x.en)+'</button>';
+  });
+  html += '</div>';
+
+  if(state.statsTab === 'table'){
+    html += '<div class="card" style="margin-top:10px"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span>'+
+      '<h2 style="font-size:14px">'+L(cur.cn,cur.en)+' '+L('积分榜','Table')+'</h2><span class="more">'+(cur.season||'')+'</span></div>'+
+      '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球队','Team')+'</th><th>'+L('场','P')+'</th><th>'+L('胜','W')+'</th><th>'+L('平','D')+'</th><th>'+L('负','L')+'</th><th>'+L('进/失','GF/GA')+'</th><th>'+L('积分','Pts')+'</th></tr></thead><tbody>';
+    cur.table.forEach(function(r){
+      var rankCol = r.rank===1 ? '<span style="color:#00C878">1</span>' : r.rank;
+      html += '<tr><td><b>'+rankCol+'</b></td>'+
+        '<td><div style="display:flex;align-items:center;gap:7px">'+statLogo(r.logo,20)+'<b>'+r.team+'</b></div></td>'+
+        '<td>'+r.played+'</td><td>'+r.wins+'</td><td>'+r.draws+'</td><td>'+r.losses+'</td>'+
+        '<td>'+r.gf+' / '+r.ga+'</td><td><b style="font-family:Barlow">'+r.pts+'</b></td></tr>';
+    });
+    html += '</tbody></table></div></div>';
+  } else if(state.statsTab === 'scorers'){
+    html += '<div class="card" style="margin-top:10px"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span>'+
+      '<h2 style="font-size:14px">'+L(cur.cn,cur.en)+' '+L('射手榜','Top scorers')+'</h2><span class="more">'+(cur.season||'')+'</span></div>'+
+      '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球员','Player')+'</th><th>'+L('球队','Team')+'</th><th>'+L('出场','Apps')+'</th><th>'+L('进球','Goals')+'</th></tr></thead><tbody>';
+    (cur.scorers||[]).slice(0,30).forEach(function(s,i){
+      html += '<tr><td><b>'+(i+1)+'</b></td><td><b>'+s.player+'</b></td>'+
+        '<td><div style="display:flex;align-items:center;gap:6px">'+statLogo(s.logo,18)+'<span>'+s.team+'</span></div></td>'+
+        '<td>'+s.matches+'</td><td><b style="font-family:Barlow;color:#00C878">'+s.goals+'</b></td></tr>';
+    });
+    html += '</tbody></table></div></div>';
+  } else {
+    var rows = cur.table.slice().sort(function(a,b){ return b.gf - a.gf || a.ga - b.ga; });
+    var totalGf = rows.reduce(function(s,r){ return s + r.gf; },0);
+    var totalPlayed = rows.reduce(function(s,r){ return s + r.played; },0);
+    var avg = totalPlayed ? totalGf / totalPlayed : 0;
+    var bestAtk = rows.slice().sort(function(a,b){ return b.gf - a.gf; })[0];
+    var bestDef = rows.slice().sort(function(a,b){ return a.ga - b.ga; })[0];
+    html += '<div class="igrid" style="margin-top:10px">'+
+      icard(L('联赛场均进球','Goals per match'),n1(avg),cur.season||'')+
+      icard(L('攻击力第一','Best attack'),bestAtk?bestAtk.team:'—',bestAtk?bestAtk.gf+' '+L('球','goals'):'')+
+      icard(L('防守第一','Best defence'),bestDef?bestDef.team:'—',bestDef?L('失','conceded')+' '+bestDef.ga+' '+L('球','goals'):'')+
+      icard(L('已赛轮次','Matches played'),rows[0]?rows[0].played:'—',L('每队','per team'))+
+      '</div>'+
+      '<div class="card" style="margin-top:12px"><div class="sec-h" style="margin-bottom:8px"><span class="bar"></span>'+
+      '<h2 style="font-size:14px">'+L(cur.cn,cur.en)+' '+L('球队攻防','Attack & defence')+'</h2><span class="more">'+L('按进球排序','By goals scored')+'</span></div>'+
+      '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球队','Team')+'</th><th>'+L('场','P')+'</th><th>'+L('进球','GF')+'</th><th>'+L('失球','GA')+'</th><th>'+L('场均进','GF/P')+'</th><th>'+L('场均失','GA/P')+'</th><th>'+L('净胜','GD')+'</th></tr></thead><tbody>';
+    rows.forEach(function(r,i){
+      html += '<tr><td><b>'+(i+1)+'</b></td>'+
+        '<td><div style="display:flex;align-items:center;gap:7px">'+statLogo(r.logo,20)+'<b>'+r.team+'</b></div></td>'+
+        '<td>'+r.played+'</td><td><b style="font-family:Barlow;color:#00C878">'+r.gf+'</b></td><td><b style="font-family:Barlow">'+r.ga+'</b></td>'+
+        '<td>'+(r.played?n1(r.gf/r.played):'—')+'</td><td>'+(r.played?n1(r.ga/r.played):'—')+'</td>'+
+        '<td><b style="font-family:Barlow">'+(r.gd>0?'+':'')+r.gd+'</b></td></tr>';
+    });
+    html += '</tbody></table></div></div>';
+  }
+
+  html += '<div class="notice">'+L('数据来源：ESPN 公开赛事数据，服务端每 6 小时自动更新；球队攻防由真实进失球统计得出。',
+    'Source: live ESPN football data, refreshed server-side every 6 hours. Attack/defence is derived from real goals scored and conceded.')+
+    (STATS.updatedAt?'<br>'+L('更新时间','Updated')+'：'+fmtStamp(STATS.updatedAt):'')+'</div>';
   html += '</div></div></main>';
   return html;
 }
+
 
 /* ---------------- 11. 视图：赛事详情 ---------------- */
 var DETAIL_TABS = [['match','比赛','Match'],['events','动画','Events'],['stats','数据','Stats'],['lineup','阵容','Lineups'],['analysis','分析','Analysis'],['h2h','历史交锋','H2H']];
@@ -1530,11 +1582,14 @@ function paneAnalysis(m){
     '<div class="sumrow"><span>'+L('角球','Corners')+'</span><b style="font-family:Barlow">'+corners.h+' vs '+corners.a+'</b></div>'+
     '<div class="sumrow"><span>'+L('控球率','Possession')+'</span><b style="font-family:Barlow">'+rows[0].h+'% vs '+rows[0].a+'%</b></div></div>';
 
-  html += '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('联赛排名','League position')+'</h2></div>'+
-    '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球队','Team')+'</th><th>'+L('场','P')+'</th><th>'+L('积分','Pts')+'</th></tr></thead><tbody>'+
-    STANDINGS.EPL.slice(0,5).map(function(r){
-      return '<tr><td>'+r[0]+'</td><td><div style="display:flex;align-items:center;gap:7px">'+crest(r[1],20)+'<b>'+L(r[2],r[3])+'</b></div></td><td>'+r[4]+'</td><td><b style="font-family:Barlow">'+r[10]+'</b></td></tr>';
-    }).join('')+'</tbody></table></div></div>';
+  var lgStats = (STATS.leagues || []).filter(function(x){ return x.k === m.lg; })[0];
+  if(lgStats && lgStats.table && lgStats.table.length){
+    html += '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('联赛排名','League position')+'</h2></div>'+
+      '<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>'+L('球队','Team')+'</th><th>'+L('场','P')+'</th><th>'+L('积分','Pts')+'</th></tr></thead><tbody>'+
+      lgStats.table.slice(0,5).map(function(r){
+        return '<tr><td>'+r.rank+'</td><td><div style="display:flex;align-items:center;gap:7px">'+statLogo(r.logo,20)+'<b>'+r.team+'</b></div></td><td>'+r.played+'</td><td><b style="font-family:Barlow">'+r.pts+'</b></td></tr>';
+      }).join('')+'</tbody></table></div></div>';
+  }
   return html;
 }
 
@@ -2202,6 +2257,8 @@ document.addEventListener('click', function(e){
     return;
   }
   if(act === 'filter'){ state.filter = el.getAttribute('data-f'); render(); return; }
+  if(act === 'statsTab'){ state.statsTab = el.getAttribute('data-v'); render(); return; }
+  if(act === 'statsLg'){ state.statsLg = el.getAttribute('data-k'); render(); return; }
   if(act === 'followMatch'){
     e.stopPropagation();
     toggleFollow(el.getAttribute('data-id')); return;

@@ -209,6 +209,7 @@ function matchesView(){
       '<button class="btn btn-o" id="syncBtn">同步真实赛事</button>' +
       '<button class="btn btn-o" id="jcBtn">竞彩同步</button>' +
       '<button class="btn btn-o" id="jcResBtn">竞彩赛果</button>' +
+      '<button class="btn btn-o" id="statsBtn">数据榜同步</button>' +
       '<button class="btn btn-o" id="resultsBtn">结算同步</button>' +
       '<span class="hint">主胜 / 平 / 客胜 赔率可直接在表格里改，改完点保存；比分按「主:客」填写，状态改为「已结束」并保存后，中奖注会自动派奖到账</span></div>' +
     '<div class="card"><div class="card-hd"><b>赛事列表</b><div class="sp"></div>' +
@@ -724,6 +725,17 @@ function bind(){
         loadMatches(); loadBets(); loadStats();
       })
       .catch(function(err){ jcResBtn.textContent = '竞彩赛果'; alert(err.message); });
+  };
+  var statsBtn = document.getElementById('statsBtn');
+  if(statsBtn) statsBtn.onclick = function(){
+    statsBtn.textContent = '数据榜同步中…';
+    api('/api/admin/stats', {method:'POST', body: JSON.stringify({})})
+      .then(function(s){
+        statsBtn.textContent = '数据榜同步';
+        if(!s.ok){ alert('数据榜同步失败：' + (s.error || '未知错误')); return; }
+        alert('数据榜同步完成：' + s.leagues + ' 个联赛已更新' + ((s.errors && s.errors.length) ? ('\n异常：' + s.errors.slice(0,3).map(function(e){ return e.league + ' ' + e.error; }).join('；')) : ''));
+      })
+      .catch(function(err){ statsBtn.textContent = '数据榜同步'; alert(err.message); });
   };
   var settleBtn = document.getElementById('settleBtn');
   if(settleBtn) settleBtn.onclick = function(){

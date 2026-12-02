@@ -1,9 +1,9 @@
 (async()=>{
- const key='ef181e66ef2c1dbf09619457ba9b3c0c';
- const u=`https://api.the-odds-api.com/v4/sports/soccer_epl/scores?apiKey=${key}&daysFrom=3&dateFormat=iso`;
- const r=await fetch(u);
- console.log('status',r.status,'remaining',r.headers.get('x-requests-remaining'),'used',r.headers.get('x-requests-used'),'last',r.headers.get('x-requests-last'));
- const b=await r.json();
- console.log('count',Array.isArray(b)?b.length:b);
- if(Array.isArray(b)) console.log(JSON.stringify(b.slice(0,2),null,1).slice(0,900));
+ const h={'User-Agent':'Mozilla/5.0','Referer':'https://xx.spftll.cn/','Accept':'application/json'};
+ const acts=['getscorerank','getscorer','getscorers','gettopscorer','gettopscorers','getplayerrank','getshootrank','getscorelist','getplayerscore','getleaguescore','getteamrank','getteamstat','getteamstats','getleisestat'];
+ for(const a of acts){
+  const u='https://dataservice.haoyun666.cn/api/matchextend/'+a+'?leagueId=36';
+  const r=await fetch(u,{headers:h}); const t=await r.text();
+  console.log(a,r.status,t.length,t.slice(0,60).replace(/\n/g,' '));
+ }
 })();
