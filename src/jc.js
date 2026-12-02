@@ -180,18 +180,18 @@ async function syncJc(pool, opts) {
       if (exists.rows.length) {
         const row = exists.rows[0];
         await pool.query(
-          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc = $3 where id = $1`,
-          [row.id, JSON.stringify(o), m.lotteryId]);
+          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc = $3, jc_mid = $4 where id = $1`,
+          [row.id, JSON.stringify(o), m.lotteryId, String(m.matchId)]);
         out.merged += 1;
         continue;
       }
 
       await pool.query(
-        `insert into matches(id,lg,h,a,st,min,sc_h,sc_a,day,time,venue,ref,odds,jc)
-         values($1,$2,$3,$4,'up',null,null,null,$5,$6,null,null,$7::jsonb,$8)
+        `insert into matches(id,lg,h,a,st,min,sc_h,sc_a,day,time,venue,ref,odds,jc,jc_mid)
+         values($1,$2,$3,$4,'up',null,null,null,$5,$6,null,null,$7::jsonb,$8,$9)
          on conflict (id) do update set lg = excluded.lg, h = excluded.h, a = excluded.a, day = excluded.day,
-           time = excluded.time, odds = coalesce(matches.odds,'{}'::jsonb) || excluded.odds, jc = excluded.jc`,
-        [id, lg, h, a, day, time, JSON.stringify(o), m.lotteryId]);
+           time = excluded.time, odds = coalesce(matches.odds,'{}'::jsonb) || excluded.odds, jc = excluded.jc, jc_mid = excluded.jc_mid`,
+        [id, lg, h, a, day, time, JSON.stringify(o), m.lotteryId, String(m.matchId)]);
       out.upserted += 1;
     } catch (e) {
       out.errors.push((m.lotteryId || '') + ': ' + e.message);
@@ -215,8 +215,8 @@ async function syncJcResults(pool) {
     out.finished += 1;
     const r = await pool.query(
       `update matches set st = 'ft', sc_h = $2, sc_a = $3, ht_h = $5, ht_a = $6, min = 90
-       where (id = $1 or jc = $4) and st <> 'ft'`,
-      ['jc' + m.matchId, m.homeScore, m.awayScore, m.lotteryId,
+       where (id = $1 or jc_mid = $4) and st <> 'ft'`,
+      ['jc' + m.matchId, m.homeScore, m.awayScore, String(m.matchId),
         m.homeHalfScore == null ? null : m.homeHalfScore,
         m.awayHalfScore == null ? null : m.awayHalfScore]);
     out.updated += r.rowCount;

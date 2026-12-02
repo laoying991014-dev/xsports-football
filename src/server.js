@@ -183,7 +183,8 @@ async function buildLeagues(matches, teams, labels) {
     }
   }
   const order = ['EPL', 'LALIGA', 'SERIEA', 'BUNDES', 'LIGUE1', 'UCL', 'WORLDCUP', 'ASIA'];
-  const ids = Array.from(map.keys());
+  // 只保留当前有赛事的联赛，避免空联赛标签堆在筛选栏
+  const ids = Array.from(map.keys()).filter((k) => seen.has(k));
   const list = ids.filter((k) => order.includes(k)).sort((a, b) => order.indexOf(a) - order.indexOf(b))
     .concat(ids.filter((k) => !order.includes(k)).sort());
   return [{ k: 'all', cn: '全部', en: 'All', ab: 'ALL', c: '#00C878' }]
