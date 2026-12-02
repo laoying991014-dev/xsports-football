@@ -95,6 +95,8 @@ main{padding:14px 0 calc(var(--nav-h) + 40px)}
 .hsb-sc .c{color:var(--t3);font-size:26px;margin-top:-4px}
 .hsb-note{font-size:10.5px;color:var(--t2);letter-spacing:.06em}
 .hero-odds{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.ho-end{grid-column:1/-1;display:flex;align-items:center;justify-content:center;padding:10px 11px;border-radius:10px;
+  background:var(--card);border:1px solid var(--line);color:var(--t2);font-size:12.5px;font-weight:600}
 .ho{display:flex;align-items:center;justify-content:space-between;padding:9px 11px;border-radius:10px;
   background:rgba(10,16,22,.5);border:1px solid rgba(255,255,255,.09);font-size:11px;color:var(--t2)}
 .ho b{font-family:"Barlow",sans-serif;font-size:14px;color:#fff}
@@ -789,6 +791,7 @@ function stateLabelBody(m){
 }
 function stateLabel(m){ return '<span data-state-for="'+m.id+'">'+stateLabelBody(m)+'</span>'; }
 function stateClass(m){ return m.st === 'live' ? 'live' : (m.st === 'up' ? (m.closed ? 'closed' : 'up') : 'ft'); }
+function isEnded(m){ return m.st === 'ft' || m.st === 'finished'; }
 function dayLabel(d){
   if(d === 'today') return L('今天','Today');
   if(d === 'tmr') return L('明天','Tomorrow');
@@ -1098,15 +1101,17 @@ function matchCard(m, opts){
       scHtml+
       '<div class="team away"><span class="nm">'+tname(m.a)+'</span>'+crest(m.a,36)+'</div>'+
     '</div>'+
-    (m.closed
-      ? '<div class="mc-odds"><span class="ln" style="opacity:.85;font-weight:600">'+L('本场已封彩 · 开赛前10分钟停止下注','This match is closed · betting stops 10 min before kick-off')+'</span></div>'
-      : (hasOdds
-        ? '<div class="mc-odds">'+
-            oddsBtn(m,'h',L('主胜','Home'),o.h)+
-            oddsBtn(m,'d',L('平局','Draw'),o.d)+
-            oddsBtn(m,'a',L('客胜','Away'),o.a)+
-          '</div>'
-        : '<div class="mc-odds"><span class="ln" style="opacity:.7">'+L('该场暂无赔率，暂不可投注','No odds available yet')+'</span></div>'))+
+    (isEnded(m)
+      ? '<div class="mc-odds"><span class="ln" style="grid-column:1/-1;text-align:center;opacity:.85;font-weight:600">'+L('比赛已结束','Match finished')+'</span></div>'
+      : (m.closed
+        ? '<div class="mc-odds"><span class="ln" style="grid-column:1/-1;text-align:center;opacity:.85;font-weight:600">'+L('本场已封彩 · 开赛前10分钟停止下注','This match is closed · betting stops 10 min before kick-off')+'</span></div>'
+        : (hasOdds
+          ? '<div class="mc-odds">'+
+              oddsBtn(m,'h',L('主胜','Home'),o.h)+
+              oddsBtn(m,'d',L('平局','Draw'),o.d)+
+              oddsBtn(m,'a',L('客胜','Away'),o.a)+
+            '</div>'
+          : '<div class="mc-odds"><span class="ln" style="opacity:.7">'+L('该场暂无赔率，暂不可投注','No odds available yet')+'</span></div>'))) +
     '<div class="mc-foot">'+
       '<span class="ln">'+L('让球','AH')+' <b>'+(o.ahl != null ? o.ahl : '—')+'</b></span>'+
       '<span class="ln">'+L('大小','O/U')+' <b>'+(o.oul != null ? o.oul : '—')+'</b></span>'+
@@ -1153,7 +1158,8 @@ function renderHome(){
       '<div class="hsb-team">'+crest(focus.a,56)+'<span class="nm">'+tname(focus.a)+'</span><span class="rl">'+L('客队','Away')+'</span></div>'+
     '</div></div>'+
     '<div class="hero-r"><div class="hero-odds">'+
-      heroOdds(focus,'h',L('主胜','Home'))+heroOdds(focus,'d',L('平局','Draw'))+heroOdds(focus,'a',L('客胜','Away'))+
+      (isEnded(focus) ? '<div class="ho-end">'+L('比赛已结束','Match finished')+'</div>'
+        : heroOdds(focus,'h',L('主胜','Home'))+heroOdds(focus,'d',L('平局','Draw'))+heroOdds(focus,'a',L('客胜','Away')))+
     '</div>'+
     '<div class="hero-foot"><div class="meta"><span>📍 '+focus.venue+'</span><span>'+L('主裁','Ref')+' '+focus.ref+'</span></div>'+
       '<button class="btn btn-p" data-act="detail" data-id="'+focus.id+'">'+L('进入赛事中心','Match centre')+' ›</button></div></div>'+
@@ -1446,7 +1452,8 @@ function renderDetail(){
         '<span class="frm">'+formFor(m.a).join(' ')+'</span></div>'+
     '</div>'+
     '<div class="hero-odds" style="margin-bottom:0">'+
-      heroOdds(m,'h',L('主胜','Home'))+heroOdds(m,'d',L('平局','Draw'))+heroOdds(m,'a',L('客胜','Away'))+
+      (isEnded(m) ? '<div class="ho-end">'+L('比赛已结束','Match finished')+'</div>'
+        : heroOdds(m,'h',L('主胜','Home'))+heroOdds(m,'d',L('平局','Draw'))+heroOdds(m,'a',L('客胜','Away')))+
     '</div>'+
     '</section>';
 
@@ -1469,10 +1476,12 @@ function renderDetail(){
   /* 玩法区 */
   html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('彩票玩法','Markets')+'</h2>'+
     '<span class="tag" style="margin-left:auto">'+L('虚拟积分','Virtual points')+'</span></div>'+
-    marketBlock(m, mkts, '1x2', 'ah', L('传统足球彩票','Traditional'))+
-    marketBlock(m, mkts, 'goals', 'htft', L('进球玩法','Goals'))+
-    marketBlock(m, mkts, 'ou', 'score', L('赛事数据玩法','Match data'))+
-    '<div class="notice">'+L('赔率由管理后台统一设置，前台实时同步。','Odds are set in the admin console and synced to the site.')+'</div>'+
+    (isEnded(m)
+      ? '<div class="market" style="background:transparent;padding:0;border:0"><div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;color:var(--t2);font-size:12.5px;font-weight:600">'+L('比赛已结束','Match finished')+'</div></div>'
+      : marketBlock(m, mkts, '1x2', 'ah', L('传统足球彩票','Traditional'))+
+        marketBlock(m, mkts, 'goals', 'htft', L('进球玩法','Goals'))+
+        marketBlock(m, mkts, 'ou', 'score', L('赛事数据玩法','Match data'))+
+        '<div class="notice">'+L('赔率由管理后台统一设置，前台实时同步。','Odds are set in the admin console and synced to the site.')+'</div>')+
     '</section></div>';
 
   html += '</div></main>';
@@ -1480,6 +1489,11 @@ function renderDetail(){
 }
 
 function marketBlock(m, mkts, k1, k2, groupLabel){
+  if(isEnded(m)){
+    return '<div class="market" style="background:transparent;padding:0;border:0">'+
+      '<div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;color:var(--t2);font-size:12.5px;font-weight:600">'+
+      L('比赛已结束','Match finished')+'</div></div>';
+  }
   if(m.closed){
     return '<div class="market" style="background:transparent;padding:0;border:0">'+
       '<div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;color:var(--t2);font-size:12.5px;font-weight:600">'+
@@ -2063,6 +2077,7 @@ function renderAdmin(){
 function togglePick(mid, mk, pk){
   var m = matchById(mid);
   if(!m) return;
+  if(isEnded(m)){ toast(L('比赛已结束，无法投注','Match finished — betting closed')); return; }
   if(m.closed && (m.st === 'up' || m.st === 'live')){ toast(L('本场已封彩，开赛前10分钟停止下注','This match is closed 10 minutes before kick-off')); return; }
   var mkObj = marketsFor(m)[mk];
   var p = null;
@@ -2155,6 +2170,8 @@ function placeBet(){
   if(state.stake > state.balance){ toast(L('积分不足，请先充值积分','Not enough points — please top up')); return; }
   var closedSel = state.slip.some(function(s){ var mm = matchById(s.mid); return mm && mm.closed && (mm.st === 'up' || mm.st === 'live'); });
   if(closedSel){ toast(L('投注单里有已封彩的比赛，请移除后再投注','Your slip contains a closed match — remove it first')); return; }
+  var endedSel = state.slip.some(function(s){ var mm = matchById(s.mid); return mm && isEnded(mm); });
+  if(endedSel){ toast(L('投注单里有已结束的比赛，请移除后再投注','Your slip contains a finished match — remove it first')); return; }
   _sending = true;
   var ret = potentialReturn();
   var id = orderNo();
