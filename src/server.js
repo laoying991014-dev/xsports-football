@@ -1075,10 +1075,14 @@ async function runSync(opts) {
     const reg = await sportsRegistry();
     const allSports = (reg && reg.sports) || [];
     const byLg = new Map(allSports.map((s) => [s.lg, s]));
-    // 主联赛：三大市场（胜负/让球/大小），15 额度
+    // 主联赛：胜负/让球/大小三个市场按天轮换（每天只花 5 额度），入库时按市场合并，不会覆盖已有赔率
+    const MARKETS = ['h2h', 'spreads', 'totals'];
+    const cycle = Number(((await getSetting('odds_cycle')) || {}).n || 0);
+    const dayMarket = MARKETS[cycle % MARKETS.length];
+    await setSetting('odds_cycle', { n: cycle + 1, last: dayMarket });
     const main = feed.SPORTS.filter((s) => MAIN_SPORTS.includes(s.lg))
-      .map((s) => Object.assign({}, s, { markets: 'h2h,spreads,totals' }));
-    // 额外联赛：只拉胜负（1 额度/个），按游标轮转，先排欧冠、亚冠、世界杯
+      .map((s) => Object.assign({}, s, { markets: dayMarket }));
+    // 额外联赛：只拉胜负（1 额度/个），先排欧冠、亚冠、世界杯，其余按游标轮转
     const priority = ['UCL', 'ASIA', 'WORLDCUP'];
     let extras = allSports.filter((s) => !MAIN_SPORTS.includes(s.lg));
     extras.sort((a, b) => {
@@ -1086,10 +1090,11 @@ async function runSync(opts) {
       const ib = priority.indexOf(b.lg);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
     });
-    const budget = await oddsBudget(15);
+    const budget = await oddsBudget(MAIN_SPORTS.length);
     const lastRemain = Number(((await getSetting('sync_last')) || {}).remaining || 999);
-    let extraBudget = Math.max(0, budget.left - 15);
-    if (lastRemain < 25) extraBudget = 0; // 月底额度快用完时只保主联赛，避免整次同步失败
+    let extraBudget = Math.max(0, budget.left - MAIN_SPORTS.length);
+    if (lastRemain < 25) extraBudget = 0; // 额度快用完时只保主联赛，避免整次同步失败
+    extraBudget = Math.min(extraBudget, 4); // 每次最多再拉 4 个额外联赛
     if (opts && Number(opts.extras) >= 0) extraBudget = Math.min(extraBudget, Number(opts.extras));
     const cur = Number(((await getSetting('extra_cursor')) || {}).n || 0);
     let plan = main.slice();
@@ -1106,14 +1111,14 @@ async function runSync(opts) {
       await setSetting('extra_cursor', { n: (start + picked.length) % Math.max(1, extras.length) });
     }
     if (opts && Array.isArray(opts.sports) && opts.sports.length) {
-      // 后台手动指定联赛时，只同步指定这些（主联赛带三市场，其余带胜负）
+      // 后台手动指定联赛时，只同步指定这些（主联赛带当天市场，其余带胜负）
       const want = opts.sports;
       plan = allSports.filter((s) => want.includes(s.lg)).map((s) => Object.assign({}, s, {
-        markets: MAIN_SPORTS.includes(s.lg) ? 'h2h,spreads,totals' : 'h2h',
+        markets: MAIN_SPORTS.includes(s.lg) ? dayMarket : 'h2h',
       }));
       for (const s of feed.SPORTS) {
         if (want.includes(s.lg) && !plan.some((p) => p.lg === s.lg)) {
-          plan.push(Object.assign({}, s, { markets: MAIN_SPORTS.includes(s.lg) ? 'h2h,spreads,totals' : 'h2h' }));
+          plan.push(Object.assign({}, s, { markets: MAIN_SPORTS.includes(s.lg) ? dayMarket : 'h2h' }));
         }
       }
     }

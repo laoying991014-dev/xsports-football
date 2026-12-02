@@ -196,8 +196,9 @@ function buildOdds(event) {
   const h = median(h2h.home);
   const d = median(h2h.draw);
   const a = median(h2h.away);
-  if (!h || !d || !a) return null;
-  const o = { h: +h.toFixed(2), d: +d.toFixed(2), a: +a.toFixed(2) };
+  // 允许只回传部分市场（按天轮换拉取），由数据库做合并，不会覆盖已有赔率
+  const o = {};
+  if (h && d && a) { o.h = +h.toFixed(2); o.d = +d.toFixed(2); o.a = +a.toFixed(2); }
   if (spreads.length) {
     const point = pickMostCommon(spreads.map((s) => s.point));
     const rows = spreads.filter((s) => s.point === point);
@@ -218,7 +219,7 @@ function buildOdds(event) {
       o.ou = [+po.toFixed(2), +pu.toFixed(2)];
     }
   }
-  return o;
+  return Object.keys(o).length ? o : null;
 }
 
 /* 队名不在字典里时自动建档，保证真实赛事一场不落后台可见 */
@@ -339,12 +340,12 @@ async function syncFixtures(pool, opts) {
         `insert into matches(id,lg,h,a,st,min,sc_h,sc_a,day,time,venue,ref,odds)
          values($1,$2,$3,$4,$5,0,null,null,$6,$7,'','',$8)
          on conflict (id) do update set
-           odds = coalesce(excluded.odds, matches.odds),
+           odds = case when matches.odds is null then excluded.odds else matches.odds || excluded.odds end,
            day = excluded.day,
            time = excluded.time,
            lg = excluded.lg,
            st = case when matches.st = 'ft' then matches.st else excluded.st end`,
-        [id, item.lg, hid, aid, st, k.day, k.time, odds]
+        [id, item.lg, hid, aid, st, k.day, k.time, odds || {}]
       );
       if (r.rowCount) summary.upserted += 1; else summary.skipped += 1;
       n += 1;
@@ -578,5 +579,6 @@ async function fillLogoBySearch(pool, opts) {
 }
 
 module.exports = { fetchSports, lgLabel, lgFromSport, LG_CN, syncFixtures, syncResults, syncTeamLogos, fillLogoBySearch, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
+
 
 
