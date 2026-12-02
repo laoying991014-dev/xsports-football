@@ -471,11 +471,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function fillLogoBySearch(pool, opts) {
   const key = (opts && opts.apiKey) || process.env.API_FOOTBALL_KEY || '';
   if (!key) return { ok: false, error: '未配置比分服务 Key' };
-  const { rows } = await pool.query("select id, cn, en, logo from teams where logo is null or logo = '' order by id");
+  const { rows } = await pool.query("select t.id, t.cn, t.en, t.logo, exists(select 1 from matches m where m.h = t.id or m.a = t.id) inuse from teams t where t.logo is null or t.logo = '' order by inuse desc, t.id");
   const limit = (opts && opts.limit) || 40;
   const out = { ok: true, updated: 0, requests: 0, left: rows.length, failed: [] };
   for (const t of rows.slice(0, limit)) {
-    const q = String(t.en || t.cn || '').split(' ').slice(0, 3).join(' ').trim();
+    const q = String(t.en || t.cn || '').replace(/[^A-Za-z0-9 \u4e00-\u9fa5]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
     if (!q) continue;
     try {
       const r = await fetch('https://v3.football.api-sports.io/teams?search=' + encodeURIComponent(q), {
@@ -489,7 +489,7 @@ async function fillLogoBySearch(pool, opts) {
         const tt = row.team || {};
         if (!tt.logo) continue;
         const sc = nameScore(tt.name, t.en || t.cn);
-        if (sc >= 0.5 && sc > bs) { bs = sc; best = tt; }
+        if (sc >= 0.45 && sc > bs) { bs = sc; best = tt; }
       }
       if (best) {
         await pool.query('update teams set logo = $1 where id = $2', [best.logo, t.id]);
