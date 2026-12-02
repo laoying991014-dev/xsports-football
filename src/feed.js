@@ -19,6 +19,41 @@ const SPORTS = [
   { lg: 'WORLDCUP', sport: 'soccer_fifa_world_cup' },
 ];
 
+/* 联赛中文名：出现的任何新联赛都会查这张表，查不到就用 API 给的英文名 */
+const LG_CN = {
+  EPL: ['英超', 'Premier League'], LALIGA: ['西甲', 'La Liga'], SERIEA: ['意甲', 'Serie A'],
+  BUNDES: ['德甲', 'Bundesliga'], LIGUE1: ['法甲', 'Ligue 1'], UCL: ['欧冠', 'UEFA Champions League'],
+  WORLDCUP: ['世界杯', 'FIFA World Cup'], ASIA: ['亚洲赛事', 'AFC'],
+  EFL_CHAMPIONSHIP: ['英冠', 'EFL Championship'], EFL_LEAGUE_ONE: ['英甲', 'EFL League One'],
+  EFL_LEAGUE_TWO: ['英乙', 'EFL League Two'], SPAIN_LA_LIGA_2: ['西乙', 'La Liga 2'],
+  ITALY_SERIE_B: ['意乙', 'Serie B'], GERMANY_BUNDESLIGA_2: ['德乙', '2. Bundesliga'],
+  FRANCE_LIGUE_2: ['法乙', 'Ligue 2'], NETHERLANDS_EREDIVISIE: ['荷甲', 'Eredivisie'],
+  PORTUGAL_PRIMIERA_LIGA: ['葡超', 'Primeira Liga'], BELGIUM_FIRST_DIVISION_A: ['比甲', 'First Division A'],
+  TURKEY_SUPER_LIG: ['土超', 'Super Lig'], SCOTLAND_PREMIERSHIP: ['苏超', 'Scottish Premiership'],
+  GREECE_SUPER_LEAGUE: ['希超', 'Super League'], AUSTRIA_BUNDESLIGA: ['奥甲', 'Bundesliga'],
+  SWITZERLAND_SUPER_LEAGUE: ['瑞士超', 'Super League'], DENMARK_SUPERLIGA: ['丹超', 'Superliga'],
+  SWEDEN_ALLSVENSKAN: ['瑞典超', 'Allsvenskan'], NORWAY_ELITESERIEN: ['挪超', 'Eliteserien'],
+  POLAND_EKSTRAKLASA: ['波兰甲', 'Ekstraklasa'], RUSSIA_PREMIER_LEAGUE: ['俄超', 'Premier League'],
+  USA_MLS: ['美职联', 'MLS'], MEXICO_LIGA_MX: ['墨超', 'Liga MX'],
+  BRAZIL_SERIE_A: ['巴甲', 'Serie A'], ARGENTINA_LIGA_PROFESIONAL: ['阿甲', 'Liga Profesional'],
+  JAPAN_J_LEAGUE: ['日职联', 'J.League'], KOREA_K_LEAGUE_1: ['韩K联', 'K League 1'],
+  SAUDI_ARABIA_PRO_LEAGUE: ['沙特联', 'Saudi Pro League'], UEFA_EUROPA_LEAGUE: ['欧联', 'Europa League'],
+  UEFA_EUROPA_CONFERENCE_LEAGUE: ['欧协联', 'Conference League'], UEFA_NATIONS_LEAGUE: ['欧国联', 'Nations League'],
+  AFC_CHAMPIONS_LEAGUE: ['亚冠', 'AFC Champions League'], UEFA_CHAMPS_LEAGUE_WOMEN: ['女足欧冠', "Women's Champions League"],
+  UEFA_EURO_QUALIFIERS: ['欧洲杯预选', 'Euro Qualifiers'], FIFA_CLUB_WORLD_CUP: ['世俱杯', 'Club World Cup'],
+};
+
+function lgFromSport(sport) {
+  return String(sport || '').replace(/^soccer_/, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+}
+
+/* 联赛 key 对应的中文名/英文名 */
+function lgLabel(lg, title) {
+  if (LG_CN[lg]) return { cn: LG_CN[lg][0], en: LG_CN[lg][1] };
+  const t = String(title || lg || '').trim();
+  return { cn: t, en: t };
+}
+
 /* 字典之外的常见球队中文名（自动建队时用，避免出现英文队名） */
 const EXTRA_CN = {
   'Leeds United': '利兹联', 'Sunderland': '桑德兰', 'Burnley': '伯恩利', 'Hull City': '赫尔城',
@@ -236,14 +271,25 @@ async function syncFixtures(pool, opts) {
   const resolve = makeResolver(teams, aliases);
   const cache = new Map();
   const nowMs = Date.now();
-  const summary = { sports: [], upserted: 0, skipped: 0, creditUsed: 0, remaining: null, unmatched: [] };
+  const summary = { sports: [], upserted: 0, skipped: 0, dropped: [], creditUsed: 0, remaining: null, unmatched: [] };
 
-  const list = (opts && opts.sports) && opts.sports.length
-    ? SPORTS.filter((s) => opts.sports.includes(s.lg))
-    : SPORTS.filter((s) => ['EPL', 'LALIGA', 'SERIEA', 'BUNDES', 'LIGUE1'].includes(s.lg));
+  /* 同步计划：每项 {lg, sport, markets, title?}
+     - markets 缺省 = h2h,spreads,totals（3 额度）
+     - 额外联赛只拉 h2h（1 额度），保证一场都不落进列表 */
+  let plan = [];
+  if (opts && Array.isArray(opts.plan) && opts.plan.length) {
+    plan = opts.plan;
+  } else if (opts && opts.sports && opts.sports.length) {
+    plan = SPORTS.filter((s) => opts.sports.includes(s.lg)).map((s) => Object.assign({}, s, { markets: 'h2h,spreads,totals' }));
+  } else {
+    plan = SPORTS.filter((s) => ['EPL', 'LALIGA', 'SERIEA', 'BUNDES', 'LIGUE1'].includes(s.lg))
+      .map((s) => Object.assign({}, s, { markets: 'h2h,spreads,totals' }));
+  }
 
-  for (const item of list) {
-    const url = `${API}/sports/${item.sport}/odds?apiKey=${encodeURIComponent(key)}&regions=eu&markets=h2h,spreads,totals&oddsFormat=decimal&dateFormat=iso`;
+  for (const item of plan) {
+    const markets = item.markets || 'h2h,spreads,totals';
+    const credits = markets.split(',').length;
+    const url = `${API}/sports/${item.sport}/odds?apiKey=${encodeURIComponent(key)}&regions=eu&markets=${markets}&oddsFormat=decimal&dateFormat=iso`;
     let res, body, txt;
     try {
       res = await fetch(url);
@@ -255,24 +301,23 @@ async function syncFixtures(pool, opts) {
     }
     const remaining = res.headers.get('x-requests-remaining');
     if (remaining) summary.remaining = Number(remaining);
-    summary.creditUsed += 3;
+    summary.creditUsed += credits;
     if (!res.ok) {
-      summary.sports.push({ lg: item.lg, error: (body && (body.message || body.error_code)) || ('HTTP ' + res.status) });
+      summary.sports.push({ lg: item.lg, title: item.title, error: (body && (body.message || body.error_code)) || ('HTTP ' + res.status) });
       continue;
     }
     if (!Array.isArray(body)) { summary.sports.push({ lg: item.lg, error: 'unexpected payload' }); continue; }
     let n = 0;
     const unmatched = [];
     for (const ev of body) {
-      if (!ev || !ev.commence_time || !ev.home_team || !ev.away_team) continue;
-      const odds = buildOdds(ev);
-      if (!odds) { summary.skipped += 1; continue; }
+      if (!ev || !ev.commence_time || !ev.home_team || !ev.away_team) { summary.dropped.push('缺字段:' + (ev && ev.id)); continue; }
+      const odds = buildOdds(ev) || null; // 没有赔率也照样入库，前端显示「暂无赔率」
       let hid = resolve(ev.home_team);
       let aid = resolve(ev.away_team);
       if (!hid) { unmatched.push(ev.home_team); if (opts.allowNewTeams !== false) hid = await ensureTeam(pool, ev.home_team, item.lg, cache); }
       if (!aid) { unmatched.push(ev.away_team); if (opts.allowNewTeams !== false) aid = await ensureTeam(pool, ev.away_team, item.lg, cache); }
-      if (!hid || !aid) { summary.skipped += 1; continue; }
-      if (hid === aid) { summary.skipped += 1; continue; } // 主客被错误映射成同一支球队时直接跳过
+      if (!hid || !aid) { summary.skipped += 1; summary.dropped.push(ev.home_team + ' vs ' + ev.away_team); continue; }
+      if (hid === aid) { summary.skipped += 1; summary.dropped.push('同队:' + ev.home_team); continue; }
       const k = kickoffLocal(ev.commence_time);
       const id = 'fx' + crypto.createHash('sha1').update(`${item.lg}|${ev.commence_time}|${ev.home_team}|${ev.away_team}`).digest('hex').slice(0, 8);
       const st = statusOf(k.ms, nowMs);
@@ -280,7 +325,7 @@ async function syncFixtures(pool, opts) {
         `insert into matches(id,lg,h,a,st,min,sc_h,sc_a,day,time,venue,ref,odds)
          values($1,$2,$3,$4,$5,0,null,null,$6,$7,'','',$8)
          on conflict (id) do update set
-           odds = excluded.odds,
+           odds = coalesce(excluded.odds, matches.odds),
            day = excluded.day,
            time = excluded.time,
            lg = excluded.lg,
@@ -290,11 +335,24 @@ async function syncFixtures(pool, opts) {
       if (r.rowCount) summary.upserted += 1; else summary.skipped += 1;
       n += 1;
     }
-    summary.sports.push({ lg: item.lg, count: n, unmatched: Array.from(new Set(unmatched)).slice(0, 8) });
+    summary.sports.push({ lg: item.lg, title: item.title, count: n, unmatched: Array.from(new Set(unmatched)).slice(0, 8) });
     summary.unmatched.push(...unmatched);
   }
+  summary.dropped = (summary.dropped || []).slice(0, 20);
   summary.time = new Date().toISOString();
   return Object.assign({ ok: true }, summary);
+}
+
+/* 拉取 The Odds API 的运动目录（免费，不计额度）：拿到所有足球联赛 sport key 与官方名称 */
+async function fetchSports(apiKey) {
+  const r = await fetch(`${API}/sports?apiKey=${encodeURIComponent(apiKey)}`);
+  if (!r.ok) return { ok: false, error: 'HTTP ' + r.status };
+  const list = await r.json();
+  if (!Array.isArray(list)) return { ok: false, error: 'unexpected payload' };
+  const soccer = list
+    .filter((s) => s && s.group === 'Soccer' && s.active !== false)
+    .map((s) => ({ lg: lgFromSport(s.key), sport: s.key, title: s.title || s.description || s.key }));
+  return { ok: true, sports: soccer, time: new Date().toISOString() };
 }
 
 /* ---------------- 自动比分回写（api-football 免费额度 100 次/天） ---------------- */
@@ -505,5 +563,6 @@ async function fillLogoBySearch(pool, opts) {
   return out;
 }
 
-module.exports = { syncFixtures, syncResults, syncTeamLogos, fillLogoBySearch, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
+module.exports = { fetchSports, lgLabel, lgFromSport, LG_CN, syncFixtures, syncResults, syncTeamLogos, fillLogoBySearch, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
+
 

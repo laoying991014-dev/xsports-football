@@ -679,6 +679,9 @@ function applyBootstrap(d){
   if(d.standings) STANDINGS = d.standings;
   if(d.scorers) SCORERS = d.scorers;
   if(d.parlay) PARLAY = d.parlay;
+  /* 联赛标签以后台注册表为准：新联赛自动出现，不用改代码 */
+  if(d.leagues && d.leagues.length) LEAGUES = d.leagues;
+  sortByKickoff();
   DATA_OK = true;
 }
 function bootData(){
@@ -990,7 +993,9 @@ function renderSlipBar(){
 /* ---------------- 6. 组件：比赛卡片 ---------------- */
 function matchCard(m, opts){
   opts = opts || {};
-  var sc = m.sc ? m.sc : null;
+  var sc = m.sc ? m.sc : [0,0];
+  var o = m.o || {};
+  var hasOdds = o.h != null && o.d != null && o.a != null;
   var scHtml = '';
   if(m.st === 'up'){
     scHtml = '<div class="sc"><span class="vs">'+L('VS','VS')+'</span></div>';
@@ -1008,17 +1013,29 @@ function matchCard(m, opts){
       scHtml+
       '<div class="team away"><span class="nm">'+tname(m.a)+'</span>'+crest(m.a,36)+'</div>'+
     '</div>'+
-    '<div class="mc-odds">'+
-      oddsBtn(m,'h',L('主胜','Home'),m.o.h)+
-      oddsBtn(m,'d',L('平局','Draw'),m.o.d)+
-      oddsBtn(m,'a',L('客胜','Away'),m.o.a)+
-    '</div>'+
+    (hasOdds
+      ? '<div class="mc-odds">'+
+          oddsBtn(m,'h',L('主胜','Home'),o.h)+
+          oddsBtn(m,'d',L('平局','Draw'),o.d)+
+          oddsBtn(m,'a',L('客胜','Away'),o.a)+
+        '</div>'
+      : '<div class="mc-odds"><span class="ln" style="opacity:.7">'+L('该场暂无赔率，暂不可投注','No odds available yet')+'</span></div>')+
     '<div class="mc-foot">'+
-      '<span class="ln">'+L('让球','AH')+' <b>'+m.o.ahl+'</b></span>'+
-      '<span class="ln">'+L('大小','O/U')+' <b>'+m.o.oul+'</b></span>'+
+      '<span class="ln">'+L('让球','AH')+' <b>'+(o.ahl != null ? o.ahl : '—')+'</b></span>'+
+      '<span class="ln">'+L('大小','O/U')+' <b>'+(o.oul != null ? o.oul : '—')+'</b></span>'+
       (opts.hideGo ? '' : '<span class="go" data-act="detail" data-id="'+m.id+'">'+L('查看详情','Details')+' ›</span>')+
     '</div>'+
   '</div>';
+}
+
+/* 比赛一律按开赛时间先后排（先按日期，再按时间） */
+function sortByKickoff(){
+  MATCHES.sort(function(a, b){
+    var ka = String(a.day || '') + ' ' + String(a.time || '');
+    var kb = String(b.day || '') + ' ' + String(b.time || '');
+    if(ka === kb) return String(a.lg || '').localeCompare(String(b.lg || ''));
+    return ka < kb ? -1 : 1;
+  });
 }
 
 function oddsBtn(m, k, label, od){

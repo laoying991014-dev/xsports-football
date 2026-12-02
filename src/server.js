@@ -137,6 +137,98 @@ async function getSetting(key) {
   return rows.length ? rows[0].value : null;
 }
 
+async function setSetting(key, value) {
+  await pool.query(
+    'insert into settings(key,value) values($1,$2) on conflict (key) do update set value = excluded.value',
+    [key, value]
+  );
+}
+
+/* 联赛注册表：所有从数据源见过的联赛都登记下来，前端标签自动出现 */
+const MAIN_SPORTS = ['EPL', 'LALIGA', 'SERIEA', 'BUNDES', 'LIGUE1'];
+const LG_COLORS = ['#00C878', '#E01B32', '#0B5FA5', '#D20515', '#5B2D8E', '#B08A2E', '#0E7A5F', '#1B3F8B', '#C2185B', '#00695C'];
+
+function lgColor(lg) {
+  let h = 0;
+  for (let i = 0; i < lg.length; i += 1) h = (h * 31 + lg.charCodeAt(i)) >>> 0;
+  return LG_COLORS[h % LG_COLORS.length];
+}
+
+function todayLocal() {
+  const d = new Date(Date.now() + 390 * 60 * 1000);
+  return d.toISOString().slice(0, 10);
+}
+
+/* 自动维护联赛：从 matches / teams 里出现的联赛全部转成前端标签 */
+async function buildLeagues(matches, teams, labels) {
+  const map = new Map();
+  for (const key of ['EPL', 'LALIGA', 'SERIEA', 'BUNDES', 'LIGUE1', 'UCL', 'WORLDCUP', 'ASIA']) {
+    const l = feed.lgLabel(key);
+    map.set(key, { k: key, cn: l.cn, en: l.en, c: lgColor(key) });
+  }
+  if (labels && typeof labels === 'object') {
+    for (const k of Object.keys(labels)) {
+      const l = labels[k] || {};
+      map.set(k, { k, cn: l.cn || k, en: l.en || k, c: lgColor(k) });
+    }
+  }
+  const seen = new Set();
+  for (const m of matches) seen.add(m.lg);
+  for (const k of seen) {
+    if (!map.has(k)) {
+      const l = feed.lgLabel(k);
+      map.set(k, { k, cn: l.cn, en: l.en, c: lgColor(k) });
+    }
+  }
+  const order = ['EPL', 'LALIGA', 'SERIEA', 'BUNDES', 'LIGUE1', 'UCL', 'WORLDCUP', 'ASIA'];
+  const ids = Array.from(map.keys());
+  const list = ids.filter((k) => order.includes(k)).sort((a, b) => order.indexOf(a) - order.indexOf(b))
+    .concat(ids.filter((k) => !order.includes(k)).sort());
+  return [{ k: 'all', cn: '全部', en: 'All', ab: 'ALL', c: '#00C878' }]
+    .concat(list.map((k) => map.get(k)));
+}
+
+/* 联赛注册表（The Odds API /sports，免费）：7 天刷新一次，拿全所有足球联赛 */
+async function sportsRegistry() {
+  const cached = await getSetting('sports_registry');
+  const ageOk = cached && cached.time && (Date.now() - new Date(cached.time).getTime() < 7 * 24 * 3600e3);
+  if (ageOk && Array.isArray(cached.sports) && cached.sports.length) return cached;
+  try {
+    const r = await feed.fetchSports(ODDS_API_KEY);
+    if (r.ok && r.sports.length) {
+      const known = new Map(feed.SPORTS.map((s) => [s.sport, s.lg]));
+      const fixed = [];
+      const seen = new Set();
+      for (const s of r.sports) {
+        const lg = known.get(s.sport) || s.lg;
+        if (seen.has(lg)) continue;
+        seen.add(lg);
+        fixed.push({ lg, sport: s.sport, title: s.title });
+      }
+      const out = { ok: true, sports: fixed, time: r.time };
+      await setSetting('sports_registry', out);
+      return out;
+    }
+  } catch (e) { /* 忽略，用旧缓存 */ }
+  return cached && Array.isArray(cached.sports) ? cached : { sports: [] };
+}
+
+/* 每日额度账本：保证 500/月不被抽干 */
+async function oddsBudget(need) {
+  const day = todayLocal();
+  const rec = (await getSetting('odds_day')) || {};
+  const used = rec.d === day ? Number(rec.used || 0) : 0;
+  const limit = Number(process.env.ODDS_DAILY_BUDGET || 17);
+  return { day, used, limit, left: Math.max(0, limit - used), need };
+}
+
+async function chargeOdds(n) {
+  const day = todayLocal();
+  const rec = (await getSetting('odds_day')) || {};
+  const used = (rec.d === day ? Number(rec.used || 0) : 0) + n;
+  await setSetting('odds_day', { d: day, used });
+}
+
 async function ensureUser(uid, name) {
   const { rows } = await pool.query('select uid, balance from users where uid = $1', [uid]);
   if (rows.length) return { balance: Number(rows[0].balance), isNew: false };
@@ -294,7 +386,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
   try {
     const [teams, matches, news, leagues, parlay] = await Promise.all([
       pool.query('select * from teams order by id'),
-      pool.query('select * from matches order by lg, time'),
+      pool.query('select * from matches order by day, time'),
       pool.query('select * from news order by id'),
       pool.query('select value from settings where key = $1', ['leagues']),
       pool.query('select value from settings where key = $1', ['parlay']),
@@ -310,6 +402,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
       sc: m.sc_h === null || m.sc_a === null ? null : [m.sc_h, m.sc_a],
       day: m.day, time: m.time, venue: m.venue, ref: m.ref, o: m.odds,
     }));
+    const labels = await getSetting('lg_labels');
     res.json({
       teams: teamMap,
       logos: logoMap,
@@ -317,7 +410,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
       news: news.rows.map((n) => ({ id: n.id, tag: n.tag, cn: n.cn, en: n.en, time: n.time, views: n.views })),
       standings: (leagues.rows[0] && leagues.rows[0].value && leagues.rows[0].value.standings) || {},
       scorers: (leagues.rows[0] && leagues.rows[0].value && leagues.rows[0].value.scorers) || [],
-      leagues: (leagues.rows[0] && leagues.rows[0].value && leagues.rows[0].value.leagues) || [],
+      leagues: await buildLeagues(matches.rows, teams.rows, labels),
       parlay: (parlay.rows[0] && parlay.rows[0].value) || { enabled: false, bonus: {} },
       updatedAt: new Date().toISOString(),
     });
@@ -979,14 +1072,62 @@ async function runSync(opts) {
   if (syncing) return { ok: false, error: '同步进行中，请稍后再试' };
   syncing = true;
   try {
-    const summary = await feed.syncFixtures(pool, Object.assign({ apiKey: ODDS_API_KEY }, opts || {}));
+    const reg = await sportsRegistry();
+    const allSports = (reg && reg.sports) || [];
+    const byLg = new Map(allSports.map((s) => [s.lg, s]));
+    // 主联赛：三大市场（胜负/让球/大小），15 额度
+    const main = feed.SPORTS.filter((s) => MAIN_SPORTS.includes(s.lg))
+      .map((s) => Object.assign({}, s, { markets: 'h2h,spreads,totals' }));
+    // 额外联赛：只拉胜负（1 额度/个），按游标轮转，先排欧冠、亚冠、世界杯
+    const priority = ['UCL', 'ASIA', 'WORLDCUP'];
+    let extras = allSports.filter((s) => !MAIN_SPORTS.includes(s.lg));
+    extras.sort((a, b) => {
+      const ia = priority.indexOf(a.lg);
+      const ib = priority.indexOf(b.lg);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    const budget = await oddsBudget(15);
+    const extraBudget = Math.max(0, budget.left - 15);
+    const cur = Number(((await getSetting('extra_cursor')) || {}).n || 0);
+    let plan = main.slice();
+    if (extraBudget > 0 && extras.length) {
+      const start = cur % extras.length;
+      const picked = [];
+      for (let i = 0; i < extras.length && picked.length < extraBudget; i += 1) {
+        const s = extras[(start + i) % extras.length];
+        if (!s || !s.sport) continue;
+        if (plan.some((p) => p.lg === s.lg)) continue;
+        picked.push(Object.assign({}, s, { markets: 'h2h' }));
+      }
+      plan = plan.concat(picked);
+      await setSetting('extra_cursor', { n: (start + picked.length) % Math.max(1, extras.length) });
+    }
+    if (opts && Array.isArray(opts.sports) && opts.sports.length) {
+      // 后台手动指定联赛时，只同步指定这些（主联赛带三市场，其余带胜负）
+      const want = opts.sports;
+      plan = allSports.filter((s) => want.includes(s.lg)).map((s) => Object.assign({}, s, {
+        markets: MAIN_SPORTS.includes(s.lg) ? 'h2h,spreads,totals' : 'h2h',
+      }));
+      for (const s of feed.SPORTS) {
+        if (want.includes(s.lg) && !plan.some((p) => p.lg === s.lg)) {
+          plan.push(Object.assign({}, s, { markets: MAIN_SPORTS.includes(s.lg) ? 'h2h,spreads,totals' : 'h2h' }));
+        }
+      }
+    }
+    const summary = await feed.syncFixtures(pool, Object.assign({ apiKey: ODDS_API_KEY }, opts || {}, { plan }));
     lastSync = summary;
     if (summary && summary.ok) {
-      await pool.query(
-        "insert into settings(key,value) values('sync_last',$1) on conflict (key) do update set value = excluded.value",
-        [summary]
-      );
-      // 本次同步若带进新球队，顺手补队徽（限 5 次请求，避免挤占每日额度）
+      await chargeOdds(summary.creditUsed || 15);
+      // 凡是本次出现的联赛，全部登记名字，前端标签自动多出来
+      const labels = (await getSetting('lg_labels')) || {};
+      for (const s of (summary.sports || [])) {
+        if (!s || !s.lg) continue;
+        const info = feed.lgLabel(s.lg, s.title);
+        labels[s.lg] = info;
+        if (byLg.has(s.lg) && byLg.get(s.lg).title) labels[s.lg].en = byLg.get(s.lg).title;
+      }
+      await setSetting('lg_labels', labels);
+      await setSetting('sync_last', summary);
       const miss = await pool.query("select count(*) c from teams t where (t.logo is null or t.logo='') and exists(select 1 from matches m where m.h=t.id or m.a=t.id)");
       if (Number(miss.rows[0].c) > 0) {
         apiFootballKey().then((key) => key && feed.fillLogoBySearch(pool, { apiKey: key, limit: 5 })).catch(() => {});
