@@ -1335,7 +1335,7 @@ function renderStats(){
     var avg = totalPlayed ? totalGf / totalPlayed : 0;
     var bestAtk = rows.slice().sort(function(a,b){ return b.gf - a.gf; })[0];
     var bestDef = rows.slice().sort(function(a,b){ return a.ga - b.ga; })[0];
-    html += '<div class="igrid" style="margin-top:10px">'+
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">'+
       icard(L('联赛场均进球','Goals per match'),n1(avg),cur.season||'')+
       icard(L('攻击力第一','Best attack'),bestAtk?bestAtk.team:'—',bestAtk?bestAtk.gf+' '+L('球','goals'):'')+
       icard(L('防守第一','Best defence'),bestDef?bestDef.team:'—',bestDef?L('失','conceded')+' '+bestDef.ga+' '+L('球','goals'):'')+
