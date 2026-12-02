@@ -1,0 +1,22 @@
+const b = 'https://xsports-football.onrender.com';
+const phone = '0977770001';
+const pwd = 'test123456';
+(async () => {
+  let r = await fetch(b + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: phone, password: pwd, nickname: '单设备测试' }) });
+  console.log('register', r.status, (await r.text()).slice(0, 100));
+  let ck1 = (r.headers.get('set-cookie') || '').split(';')[0];
+  r = await fetch(b + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: phone, password: pwd }) });
+  ck1 = (r.headers.get('set-cookie') || '').split(';')[0];
+  console.log('login#1', r.status);
+  const me1 = await (await fetch(b + '/api/auth/me', { headers: { Cookie: ck1 } })).text();
+  console.log('device1 before', me1);
+  r = await fetch(b + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: phone, password: pwd }) });
+  const ck2 = (r.headers.get('set-cookie') || '').split(';')[0];
+  console.log('login#2', r.status);
+  const me1b = await (await fetch(b + '/api/auth/me', { headers: { Cookie: ck1 } })).text();
+  const me2 = await (await fetch(b + '/api/auth/me', { headers: { Cookie: ck2 } })).text();
+  console.log('device1 after', me1b);
+  console.log('device2 after', me2);
+  const bet1 = await (await fetch(b + '/api/my/bets', { headers: { Cookie: ck1 } })).text();
+  console.log('device1 api', bet1.slice(0, 80));
+})();
