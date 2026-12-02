@@ -14,6 +14,9 @@ const SESSION_SECRET = process.env.SESSION_SECRET || 'xsports-dev-secret';
 const COOKIE_NAME = 'xs_admin';
 const SESSION_TTL = 8 * 60 * 60 * 1000;
 const START_BALANCE = Number(process.env.START_BALANCE || 0);
+const ODDS_API_KEY = process.env.ODDS_API_KEY || '';
+const SYNC_TOKEN = process.env.SYNC_TOKEN || 'xsp-sync-2026';
+const SYNC_INTERVAL_MS = Number(process.env.SYNC_INTERVAL_HOURS || 24) * 60 * 60 * 1000;
 
 if (!DATABASE_URL) {
   console.error('[fatal] DATABASE_URL is missing');
@@ -924,6 +927,53 @@ app.get('/api/admin/ledger/:uid', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+/* ---------------- 真实赛事同步（The Odds API） ---------------- */
+const feed = require('./feed');
+let lastSync = null;
+let syncing = false;
+
+async function runSync(opts) {
+  if (syncing) return { ok: false, error: '同步进行中，请稍后再试' };
+  syncing = true;
+  try {
+    const summary = await feed.syncFixtures(pool, Object.assign({ apiKey: ODDS_API_KEY }, opts || {}));
+    lastSync = summary;
+    if (summary && summary.ok) {
+      await pool.query(
+        "insert into settings(key,value) values('sync_last',$1) on conflict (key) do update set value = excluded.value",
+        [summary]
+      );
+    }
+    return summary;
+  } finally {
+    syncing = false;
+  }
+}
+
+/* 外部定时器用（免费方案：cron-job.org 每天打一次） */
+app.get('/api/cron/sync', async (req, res, next) => {
+  try {
+    if (String(req.query.token || '') !== SYNC_TOKEN) return res.status(403).json({ error: 'token invalid' });
+    const summary = await runSync();
+    res.json(summary);
+  } catch (e) { next(e); }
+});
+
+app.get('/api/admin/sync', requireAdmin, async (req, res, next) => {
+  try {
+    const r = await pool.query("select value from settings where key = 'sync_last'");
+    res.json({ configured: !!ODDS_API_KEY, last: r.rows[0] ? r.rows[0].value : null });
+  } catch (e) { next(e); }
+});
+
+app.post('/api/admin/sync', requireAdmin, async (req, res, next) => {
+  try {
+    if (!ODDS_API_KEY) return res.status(400).json({ error: '未配置 ODDS_API_KEY，请先在部署平台添加该环境变量' });
+    const summary = await runSync((req.body || {}));
+    res.json(summary);
+  } catch (e) { next(e); }
+});
+
 /* ---------------- 静态资源 ---------------- */
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
 app.use(express.static(path.join(__dirname, '..', 'public'), {
@@ -942,6 +992,13 @@ app.use((err, req, res, next) => {
 ensureSchema()
   .then(() => {
     app.listen(PORT, '0.0.0.0', () => console.log('[server] listening on ' + PORT));
+    if (ODDS_API_KEY) {
+      // 启动后先同步一次，之后按 SYNC_INTERVAL_HOURS（默认 24 小时）自动同步
+      setTimeout(() => { runSync().then((s) => console.log('[sync]', s && (s.ok ? 'ok' : s.error))).catch((e) => console.error('[sync]', e.message)); }, 5000);
+      setInterval(() => { runSync().catch((e) => console.error('[sync]', e.message)); }, Math.max(60 * 60 * 1000, SYNC_INTERVAL_MS));
+    } else {
+      console.log('[sync] ODDS_API_KEY 未配置，真实赛事同步未启用');
+    }
   })
   .catch((e) => {
     console.error('[fatal] schema init failed', e);

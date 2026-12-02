@@ -206,6 +206,7 @@ function matchesView(){
       '<button class="btn btn-p" id="addMatch">＋ 新增比赛</button>' +
       '<button class="btn btn-o" id="parlayBtn">串关赔率</button>' +
       '<button class="btn btn-o" id="settleBtn">一键结算</button>' +
+      '<button class="btn btn-o" id="syncBtn">同步真实赛事</button>' +
       '<span class="hint">主胜 / 平 / 客胜 赔率可直接在表格里改，改完点保存；比分按「主:客」填写，状态改为「已结束」并保存后，中奖注会自动派奖到账</span></div>' +
     '<div class="card"><div class="card-hd"><b>赛事列表</b><div class="sp"></div>' +
     '<span class="muted" style="font-size:11.5px">共 ' + state.matches.length + ' 场</span></div>' +
@@ -663,6 +664,21 @@ function bind(){
   if(addBtn) addBtn.onclick = openAddModal;
   var parlayBtn = document.getElementById('parlayBtn');
   if(parlayBtn) parlayBtn.onclick = openParlayModal;
+  var syncBtn = document.getElementById('syncBtn');
+  if(syncBtn) syncBtn.onclick = function(){
+    syncBtn.textContent = '同步中…';
+    api('/api/admin/sync', {method:'POST', body: JSON.stringify({})})
+      .then(function(s){
+        syncBtn.textContent = '同步真实赛事';
+        if(!s.ok){ alert('同步失败：' + (s.error || '未知错误')); return; }
+        var lines = (s.sports || []).map(function(x){ return x.lg + '：' + (x.error ? ('失败 ' + x.error) : (x.count + ' 场')); });
+        alert('同步完成（' + new Date(s.time).toLocaleString() + '）\n' + lines.join('\n') +
+          '\n额度剩余：' + (s.remaining == null ? '未知' : s.remaining) +
+          (s.unmatched && s.unmatched.length ? '\n未识别队名（已自动建队）：' + s.unmatched.slice(0, 10).join('、') : ''));
+        loadMatches().then(function(){ loadStats(); });
+      })
+      .catch(function(err){ syncBtn.textContent = '同步真实赛事'; alert(err.message); });
+  };
   var settleBtn = document.getElementById('settleBtn');
   if(settleBtn) settleBtn.onclick = function(){
     if(!confirm('按已结束赛事的比分，把当前所有待结算注单结算一遍？中奖注会自动派奖到账。')) return;

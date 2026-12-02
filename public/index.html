@@ -718,7 +718,22 @@ function stateClass(m){ return m.st === 'live' ? 'live' : (m.st === 'up' ? 'up' 
 function dayLabel(d){
   if(d === 'today') return L('今天','Today');
   if(d === 'tmr') return L('明天','Tomorrow');
-  return L('周三','Wed');
+  if(d === 'wed') return L('周三','Wed');
+  var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+  if(iso){
+    var target = new Date(+iso[1], +iso[2] - 1, +iso[3]);
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var diff = Math.round((target - today) / 86400000);
+    if(diff === 0) return L('今天','Today');
+    if(diff === 1) return L('明天','Tomorrow');
+    if(diff === -1) return L('昨天','Yesterday');
+    var wdCn = ['周日','周一','周二','周三','周四','周五','周六'];
+    var wdEn = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var label = L(wdCn[target.getDay()], wdEn[target.getDay()]);
+    return (target.getMonth() + 1) + L('月','/') + target.getDate() + L('日','') + ' ' + label;
+  }
+  return L('待定','TBD');
 }
 
 function fmtTime(m){
@@ -1238,6 +1253,8 @@ function countdownText(m){
   t.setHours(+p[0], +p[1], 0, 0);
   if(m.day === 'tmr') t.setDate(t.getDate() + 1);
   if(m.day === 'wed'){ var add = (3 - t.getDay() + 7) % 7 || 7; t.setDate(t.getDate() + add); }
+  var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(m.day || ''));
+  if(iso) t = new Date(+iso[1], +iso[2] - 1, +iso[3], +p[0], +p[1], 0, 0);
   var diff = t - now;
   if(diff <= 0) return L('即将开始','Starting soon');
   var hh = Math.floor(diff / 3600000), mm = Math.floor((diff % 3600000) / 60000);
