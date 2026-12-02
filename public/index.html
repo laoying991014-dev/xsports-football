@@ -832,54 +832,63 @@ function formFor(teamId){
 }
 
 /* ---------------- 4. 玩法（赔率） ---------------- */
+/* ---------------- 4. 玩法（赔率） ---------------- */
+/* 赔率全部来自数据库：竞彩为真实盘口（胜平负 / 让球胜平负 / 比分 / 总进球 / 半全场），
+   其它来源保留原有结构；没有的玩法直接不显示，不再用随机赔率兜底。 */
 function marketsFor(m){
-  var o = m.o;
+  var o = m.o || {};
+  function od(v, fb){ return v != null ? v : fb; }
+  var ahPicks = [
+    {k:'h', cn:tname(m.h)+' '+String(o.ahl||''), en:tname(m.h)+' '+String(o.ahl||''), od:(o.ah && o.ah[0]) != null ? o.ah[0] : null},
+    {k:'d', cn:L('让球平','Handicap draw'), en:L('让球平','Handicap draw'), od:o.ahd != null ? o.ahd : null},
+    {k:'a', cn:tname(m.a)+' +'+String(o.ahl||'').replace('-',''), en:tname(m.a)+' +'+String(o.ahl||'').replace('-',''), od:(o.ah && o.ah[1]) != null ? o.ah[1] : null}
+  ];
+  if(o.ahd == null) ahPicks.splice(1,1);
+  var gArr = o.g || null;
+  var scMap = o.sc || null;
+  var htMap = o.ht || null;
   var base = {
     '1x2': { cn:'胜平负', en:'1X2', layout:'c3', picks:[
       {k:'h', cn:'主胜', en:'Home', od:o.h},
       {k:'d', cn:'平局', en:'Draw', od:o.d},
       {k:'a', cn:'客胜', en:'Away', od:o.a}
     ]},
-    'ah': { cn:'亚洲让球', en:'Asian Handicap', layout:'c2', line:o.ahl, picks:[
-      {k:'h', cn:tname(m.h)+' '+o.ahl, en:tname(m.h)+' '+o.ahl, od:o.ah[0]},
-      {k:'a', cn:tname(m.a)+' +'+o.ahl.replace('-',''), en:tname(m.a)+' +'+o.ahl.replace('-',''), od:o.ah[1]}
-    ]},
+    'ah': { cn:'让球胜平负', en:'Handicap', layout:(o.ahd != null ? 'c3' : 'c2'), line:o.ahl, picks:ahPicks },
     'ou': { cn:'全场大小球', en:'Over / Under', layout:'c2', line:o.oul, picks:[
-      {k:'over', cn:'大球 '+o.oul, en:'Over '+o.oul, od:o.ou[0]},
-      {k:'under', cn:'小球 '+o.oul, en:'Under '+o.oul, od:o.ou[1]}
+      {k:'over', cn:'大球 '+String(o.oul||''), en:'Over '+String(o.oul||''), od:(o.ou && o.ou[0]) != null ? o.ou[0] : null},
+      {k:'under', cn:'小球 '+String(o.oul||''), en:'Under '+String(o.oul||''), od:(o.ou && o.ou[1]) != null ? o.ou[1] : null}
     ]},
     'htft': { cn:'半全场', en:'HT / FT', layout:'c3', picks:[
-      {k:'hh', cn:'胜胜', en:'H / H', od:pickOdds(m.id,1,4.2)},
-      {k:'hd', cn:'胜平', en:'H / D', od:pickOdds(m.id,2,13.0)},
-      {k:'ha', cn:'胜负', en:'H / A', od:pickOdds(m.id,3,22.0)},
-      {k:'dh', cn:'平胜', en:'D / H', od:pickOdds(m.id,4,7.4)},
-      {k:'dd', cn:'平平', en:'D / D', od:pickOdds(m.id,5,6.2)},
-      {k:'da', cn:'平负', en:'D / A', od:pickOdds(m.id,6,9.6)},
-      {k:'ah', cn:'负胜', en:'A / H', od:pickOdds(m.id,7,28.0)},
-      {k:'ad', cn:'负平', en:'A / D', od:pickOdds(m.id,8,14.5)},
-      {k:'aa', cn:'负负', en:'A / A', od:pickOdds(m.id,9,5.1)}
+      {k:'hh', cn:'胜胜', en:'H / H', od:od(htMap && htMap.hh, null)},
+      {k:'hd', cn:'胜平', en:'H / D', od:od(htMap && htMap.hd, null)},
+      {k:'ha', cn:'胜负', en:'H / A', od:od(htMap && htMap.ha, null)},
+      {k:'dh', cn:'平胜', en:'D / H', od:od(htMap && htMap.dh, null)},
+      {k:'dd', cn:'平平', en:'D / D', od:od(htMap && htMap.dd, null)},
+      {k:'da', cn:'平负', en:'D / A', od:od(htMap && htMap.da, null)},
+      {k:'ah', cn:'负胜', en:'A / H', od:od(htMap && htMap.ah, null)},
+      {k:'ad', cn:'负平', en:'A / D', od:od(htMap && htMap.ad, null)},
+      {k:'aa', cn:'负负', en:'A / A', od:od(htMap && htMap.aa, null)}
     ]},
     'goals': { cn:'总进球数', en:'Total Goals', layout:'c3', picks:[
-      {k:'g0', cn:'0 球', en:'0', od:pickOdds(m.id,10,9.5)},
-      {k:'g1', cn:'1 球', en:'1', od:pickOdds(m.id,11,5.0)},
-      {k:'g2', cn:'2 球', en:'2', od:pickOdds(m.id,12,4.0)},
-      {k:'g3', cn:'3 球', en:'3', od:pickOdds(m.id,13,4.6)},
-      {k:'g4', cn:'4 球', en:'4', od:pickOdds(m.id,14,6.4)},
-      {k:'g5', cn:'5 球', en:'5', od:pickOdds(m.id,15,9.2)},
-      {k:'g6', cn:'6 球', en:'6', od:pickOdds(m.id,16,15.0)},
-      {k:'g7', cn:'7+ 球', en:'7+', od:pickOdds(m.id,17,21.0)},
-      {k:'gx', cn:'其它', en:'Other', od:pickOdds(m.id,18,12.0)}
+      {k:'g0', cn:'0 球', en:'0', od:od(gArr && gArr[0], null)},
+      {k:'g1', cn:'1 球', en:'1', od:od(gArr && gArr[1], null)},
+      {k:'g2', cn:'2 球', en:'2', od:od(gArr && gArr[2], null)},
+      {k:'g3', cn:'3 球', en:'3', od:od(gArr && gArr[3], null)},
+      {k:'g4', cn:'4 球', en:'4', od:od(gArr && gArr[4], null)},
+      {k:'g5', cn:'5 球', en:'5', od:od(gArr && gArr[5], null)},
+      {k:'g6', cn:'6 球', en:'6', od:od(gArr && gArr[6], null)},
+      {k:'g7', cn:'7+ 球', en:'7+', od:od(gArr && gArr[7], null)}
     ]},
     'score': { cn:'比分', en:'Correct Score', layout:'c3', picks:[
-      {k:'s00', cn:'0 : 0', en:'0 : 0', od:pickOdds(m.id,20,10.5)},
-      {k:'s10', cn:'1 : 0', en:'1 : 0', od:pickOdds(m.id,21,8.0)},
-      {k:'s20', cn:'2 : 0', en:'2 : 0', od:pickOdds(m.id,22,11.0)},
-      {k:'s21', cn:'2 : 1', en:'2 : 1', od:pickOdds(m.id,23,9.4)},
-      {k:'s31', cn:'3 : 1', en:'3 : 1', od:pickOdds(m.id,24,15.0)},
-      {k:'s11', cn:'1 : 1', en:'1 : 1', od:pickOdds(m.id,25,6.6)},
-      {k:'s22', cn:'2 : 2', en:'2 : 2', od:pickOdds(m.id,26,14.0)},
-      {k:'s01', cn:'0 : 1', en:'0 : 1', od:pickOdds(m.id,27,10.0)},
-      {k:'s02', cn:'0 : 2', en:'0 : 2', od:pickOdds(m.id,28,14.5)}
+      {k:'s00', cn:'0 : 0', en:'0 : 0', od:od(scMap && scMap.s00, null)},
+      {k:'s10', cn:'1 : 0', en:'1 : 0', od:od(scMap && scMap.s10, null)},
+      {k:'s20', cn:'2 : 0', en:'2 : 0', od:od(scMap && scMap.s20, null)},
+      {k:'s21', cn:'2 : 1', en:'2 : 1', od:od(scMap && scMap.s21, null)},
+      {k:'s31', cn:'3 : 1', en:'3 : 1', od:od(scMap && scMap.s31, null)},
+      {k:'s11', cn:'1 : 1', en:'1 : 1', od:od(scMap && scMap.s11, null)},
+      {k:'s22', cn:'2 : 2', en:'2 : 2', od:od(scMap && scMap.s22, null)},
+      {k:'s01', cn:'0 : 1', en:'0 : 1', od:od(scMap && scMap.s01, null)},
+      {k:'s02', cn:'0 : 2', en:'0 : 2', od:od(scMap && scMap.s02, null)}
     ]}
   };
   return base;
@@ -1004,7 +1013,7 @@ function matchCard(m, opts){
   }
   return '<div class="mcard" data-act="detail" data-id="'+m.id+'">'+
     '<div class="mc-top">'+
-      '<span class="mc-lg"><i></i>'+lgName(m.lg)+'</span>'+
+      '<span class="mc-lg"><i></i>'+lgName(m.lg)+(m.jc? ' <b style="font-weight:600;color:#9FB0C8;letter-spacing:.02em">'+m.jc+'</b>':'')+'</span>'+
       '<span>'+fmtTime(m)+'</span>'+
       '<span class="st"><span class="state '+stateClass(m)+'">'+(m.st==='live'?'<i style="display:inline-block;width:5px;height:5px;border-radius:50%;background:#FF4D5E;vertical-align:1px;margin-right:4px"></i>':'')+stateLabel(m)+'</span></span>'+
     '</div>'+
@@ -1341,11 +1350,12 @@ function renderDetail(){
 }
 
 function marketBlock(m, mkts, k1, k2, groupLabel){
-  var html = '<div class="market" style="background:transparent;padding:0;border:0">'+
-    '<div style="font-size:11px;color:var(--t3);letter-spacing:.08em;margin:2px 0 8px">'+groupLabel+'</div>';
+  var inner = '';
   [k1,k2].forEach(function(k){
     var mk = mkts[k];
-    html += '<div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px">'+
+    if(!mk) return;
+    if(mk.picks.every(function(p){ return p.od == null; })) return;
+    inner += '<div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px">'+
       '<h4>'+L(mk.cn,mk.en)+(mk.line?' <span class="tag" style="font-size:9.5px">'+mk.line+'</span>':'')+'</h4>'+
       '<div class="picks '+mk.layout+'">';
     mk.picks.forEach(function(p){
@@ -1353,10 +1363,11 @@ function marketBlock(m, mkts, k1, k2, groupLabel){
       html += '<button class="pick '+(on?'on':'')+'" data-act="pick" data-id="'+m.id+'" data-mk="'+k+'" data-pk="'+p.k+'">'+
         '<em>'+L(p.cn,p.en)+'</em><b>'+n2(p.od)+'</b></button>';
     });
-    html += '</div></div>';
+    inner += '</div></div>';
   });
-  html += '</div>';
-  return html;
+  if(!inner) return '';
+  return '<div class="market" style="background:transparent;padding:0;border:0">'+
+    '<div style="font-size:11px;color:var(--t3);letter-spacing:.08em;margin:2px 0 8px">'+groupLabel+'</div>'+inner+'</div>';
 }
 
 function paneMatch(m){
@@ -1366,8 +1377,9 @@ function paneMatch(m){
     [L('比赛场地','Venue'), m.venue],
     [L('主裁判','Referee'), m.ref],
     [L('比赛状态','Status'), stateLabel(m)],
-    [L('让球盘口','Handicap'), m.o.ahl],
-    [L('大小球盘口','O/U line'), m.o.oul],
+    [L('让球盘口','Handicap'), (m.o && m.o.ahl) || '—'],
+    [L('大小球盘口','O/U line'), (m.o && m.o.oul) || '—'],
+    [L('竞彩编号','JC number'), m.jc || '—'],
     [L('数据来源','Feed'), L('平台数据库','Platform DB')]
   ];
   var html = '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('比赛信息','Match info')+'</h2></div>';

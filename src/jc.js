@@ -1,0 +1,230 @@
+/* 竞彩足球（中国体彩）每日赛事与赔率同步
+   数据源：与前台 xx.spftll.cn 同一套数据服务
+   - 赛事列表：GET https://slb.haoyun999.cn/api/Game/GetSinglePassMatchs
+   - 单场全玩法：GET https://slb.haoyun999.cn/api/Game/GetMoreSpInfo?matchId=xxx
+   - 赛果：GET https://slb.haoyun999.cn/api/match/GetList（footMatchState=-1 且有比分）
+   赔率口径：spf（胜平负）、rfspf（让球胜平负）、比分、总进球、半全场
+*/
+const crypto = require('crypto');
+const feed = require('./feed');
+
+const BASE = 'https://slb.haoyun999.cn/api';
+const HEAD = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36',
+  Referer: 'https://xx.spftll.cn/',
+};
+
+/* 竞彩联赛名 → 平台联赛 key（其余直接用中文联赛名当 key） */
+const LG_MAP = {
+  英超: 'EPL', 西甲: 'LALIGA', 意甲: 'SERIEA', 德甲: 'BUNDES', 法甲: 'LIGUE1',
+  欧冠: 'UCL', 亚冠精英: 'ASIA', 世界杯: 'WORLDCUP', 亚冠二级: 'ASIA',
+};
+
+const COLORS = [
+  ['#6CABDD', '#122A4A'], ['#EF0107', '#4A0A06'], ['#DA291C', '#3A0C08'],
+  ['#1B458F', '#0A1B3A'], ['#004D98', '#001A33'], ['#000000', '#1A1A1A'],
+  ['#C8102E', '#3A0610'], ['#0057B8', '#001A36'],
+];
+
+function lgOf(name) {
+  const k = String(name || '').trim();
+  return LG_MAP[k] || k || '其他';
+}
+
+function sha(s) {
+  return crypto.createHash('sha1').update(String(s)).digest('hex');
+}
+
+function abOf(en, cn) {
+  const e = String(en || '').replace(/[^A-Za-z ]/g, ' ').trim();
+  if (e) {
+    const words = e.split(/\s+/).filter(Boolean);
+    return (words[0].slice(0, 3) + (words[1] ? words[1][0] : '')).toUpperCase();
+  }
+  return String(cn || '').slice(0, 2);
+}
+
+/* 北京时间字符串（无时区）→ 平台本地 day / time（Asia/Yangon） */
+function kickoffLocal(s) {
+  const d = new Date(String(s).replace(' ', 'T') + '+08:00');
+  if (isNaN(d.getTime())) return { day: '', time: '' };
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Yangon', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  });
+  const p = {};
+  fmt.formatToParts(d).forEach((x) => { p[x.type] = x.value; });
+  return { day: p.year + '-' + p.month + '-' + p.day, time: p.hour + ':' + p.minute };
+}
+
+async function getJson(url) {
+  const r = await fetch(url, { headers: HEAD });
+  const t = await r.text();
+  try { return JSON.parse(t); } catch (e) { return { code: -1, message: 'bad json: ' + t.slice(0, 120) }; }
+}
+
+async function fetchList() {
+  const j = await getJson(BASE + '/Game/GetSinglePassMatchs');
+  if (!j || j.code !== 0) return { ok: false, error: (j && j.message) || '竞彩列表获取失败', groups: [] };
+  const groups = Array.isArray(j.data) ? j.data : [];
+  const list = [];
+  for (const g of groups) for (const m of (g.list || [])) list.push(m);
+  return { ok: true, day: j.info, groups: groups.length, list };
+}
+
+async function fetchMore(matchId) {
+  const j = await getJson(BASE + '/Game/GetMoreSpInfo?matchId=' + encodeURIComponent(matchId));
+  const d = j && j.data && j.data.footballMoreSpInfo;
+  return d || null;
+}
+
+function num(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/* 竞彩全玩法 → 平台 odds 结构
+   {h,d,a, ahl, ah:[主,客], ahd:让平, sc:{s10..}, g:[0..7球], ht:{hh..} }
+*/
+function mapOdds(d) {
+  if (!d) return {};
+  const o = {};
+  if (num(d.spf_win) && num(d.spf_draw) && num(d.spf_lost)) {
+    o.h = num(d.spf_win); o.d = num(d.spf_draw); o.a = num(d.spf_lost);
+  }
+  if (num(d.rfspf_win)) {
+    o.ahl = String(d.rfspf_goal == null ? '' : d.rfspf_goal);
+    o.ah = [num(d.rfspf_win), num(d.rfspf_lost)].filter(Boolean);
+    if (num(d.rfspf_draw)) o.ahd = num(d.rfspf_draw);
+  }
+  const sc = {};
+  const pairs = [['sw10', 's10'], ['sw20', 's20'], ['sw21', 's21'], ['sw30', 's30'], ['sw31', 's31'],
+    ['sw32', 's32'], ['sw40', 's40'], ['sw41', 's41'], ['sw42', 's42'], ['sw50', 's50'], ['sw51', 's51'], ['sw52', 's52'],
+    ['sw5', 's5x'], ['sd00', 's00'], ['sd11', 's11'], ['sd22', 's22'], ['sd33', 's33'], ['sd4', 's4x'],
+    ['sl01', 's01'], ['sl02', 's02'], ['sl03', 's03'], ['sl12', 's12'], ['sl13', 's13'], ['sl23', 's23'],
+    ['sl04', 's04'], ['sl14', 's14'], ['sl24', 's24'], ['sl05', 's05'], ['sl15', 's15'], ['sl25', 's25'], ['sl5', 's5y']];
+  for (const [a, b] of pairs) if (num(d[a])) sc[b] = num(d[a]);
+  if (Object.keys(sc).length) o.sc = sc;
+  const g = [];
+  for (let i = 0; i <= 7; i++) g.push(num(d['t' + i]));
+  if (g.filter(Boolean).length) o.g = g;
+  const ht = {};
+  const hts = [['ht33', 'hh'], ['ht31', 'hd'], ['ht30', 'ha'], ['ht13', 'dh'], ['ht11', 'dd'],
+    ['ht10', 'da'], ['ht03', 'ah'], ['ht01', 'ad'], ['ht00', 'aa']];
+  for (const [a, b] of hts) if (num(d[a])) ht[b] = num(d[a]);
+  if (Object.keys(ht).length) o.ht = ht;
+  return o;
+}
+
+async function ensureTeam(pool, name, en, lg, cache, resolve, ids, extId) {
+  const cn = String(name || '').trim();
+  if (!cn) return null;
+  if (cache.has(cn)) return cache.get(cn);
+  const logo = extId ? 'http://files.haoyun666.cn/LuckyPoster/html/flogo/' + extId + '.png' : null;
+  const setLogo = async (id) => {
+    if (!logo) return;
+    await pool.query('update teams set logo = $2 where id = $1 and (logo is null or logo = \'\')', [id, logo]);
+  };
+  if (resolve && en) {
+    const hit = resolve(en, lg);
+    if (hit && (!ids || ids.has(hit))) { await setLogo(hit); cache.set(cn, hit); return hit; }
+  }
+  const { rows } = await pool.query('select id from teams where cn = $1 or en = $1 limit 1', [cn]);
+  if (rows.length) { await setLogo(rows[0].id); cache.set(cn, rows[0].id); return rows[0].id; }
+  const id = 'J' + sha(cn + '|' + (en || '')).slice(0, 5).toUpperCase();
+  const col = COLORS[parseInt(sha(cn).slice(0, 4), 16) % COLORS.length];
+  await pool.query(
+    `insert into teams(id,cn,en,ab,c1,c2,lgs,logo) values($1,$2,$3,$4,$5,$6,$7,$8)
+     on conflict (id) do update set cn = excluded.cn,
+       lgs = (select array_agg(distinct x) from unnest(coalesce(teams.lgs, '{}') || excluded.lgs) x)`,
+    [id, cn, en || cn, abOf(en, cn), col[0], col[1], [lg], logo]);
+  cache.set(cn, id);
+  return id;
+}
+
+/* 同步竞彩在售赛事与赔率 */
+async function syncJc(pool, opts) {
+  const out = { ok: true, source: 'jc', day: null, events: 0, upserted: 0, merged: 0, teamsNew: 0, oddsFull: 0, errors: [] };
+  const lr = await fetchList();
+  if (!lr.ok) { out.ok = false; out.error = lr.error; return out; }
+  out.day = lr.day;
+  out.events = lr.list.length;
+  if (!lr.list.length) return out;
+  const limit = (opts && opts.limit) || 80;
+  const cache = new Map();
+  const { rows: allTeams } = await pool.query('select id, cn, en, ab, lgs from teams');
+  const aliases = await feed.readAliases();
+  const resolve = feed.makeResolver(allTeams, aliases);
+  const ids = new Set(allTeams.map((t) => t.id));
+
+  for (const m of lr.list.slice(0, limit)) {
+    try {
+      const lg = lgOf(m.leagueChs);
+      const { day, time } = kickoffLocal(m.matchTime);
+      if (!day || !time) { out.errors.push(m.lotteryId + ': bad time'); continue; }
+      const h = await ensureTeam(pool, m.homeChs, m.homeEn, lg, cache, resolve, ids, m.homeId);
+      const a = await ensureTeam(pool, m.awayChs, m.awayEn, lg, cache, resolve, ids, m.awayId);
+      if (!h || !a) { out.errors.push(m.lotteryId + ': team'); continue; }
+      if (h === a) { out.errors.push(m.lotteryId + ': same team'); continue; }
+
+      const more = await fetchMore(m.matchId);
+      const o = mapOdds(more);
+      if (!o.h && !o.ah) { out.errors.push(m.lotteryId + ': no odds'); continue; }
+      if (o.sc && o.g && o.ht) out.oddsFull += 1;
+
+      const id = 'jc' + m.matchId;
+      const exists = await pool.query(
+        `select id, jc from matches where id <> $1 and day = $2
+           and abs(extract(epoch from (time::time - $3::time))) <= 2700
+           and h = $4 and a = $5 limit 1`, [id, day, time, h, a]);
+      if (exists.rows.length) {
+        const row = exists.rows[0];
+        await pool.query(
+          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc = $3 where id = $1`,
+          [row.id, JSON.stringify(o), m.lotteryId]);
+        out.merged += 1;
+        continue;
+      }
+
+      await pool.query(
+        `insert into matches(id,lg,h,a,st,min,sc_h,sc_a,day,time,venue,ref,odds,jc)
+         values($1,$2,$3,$4,'up',null,null,null,$5,$6,null,null,$7::jsonb,$8)
+         on conflict (id) do update set lg = excluded.lg, h = excluded.h, a = excluded.a, day = excluded.day,
+           time = excluded.time, odds = coalesce(matches.odds,'{}'::jsonb) || excluded.odds, jc = excluded.jc`,
+        [id, lg, h, a, day, time, JSON.stringify(o), m.lotteryId]);
+      out.upserted += 1;
+    } catch (e) {
+      out.errors.push((m.lotteryId || '') + ': ' + e.message);
+    }
+  }
+  out.time = new Date().toISOString();
+  return out;
+}
+
+/* 同步竞彩赛果：/match/GetList 里 footMatchState=-1 且有比分 */
+async function syncJcResults(pool) {
+  const out = { ok: true, checked: 0, finished: 0, updated: 0 };
+  const j = await getJson(BASE + '/match/GetList');
+  if (!j || j.code !== 0 || !Array.isArray(j.data)) { out.ok = false; out.error = (j && j.message) || '赛果获取失败'; return out; }
+  const list = [];
+  for (const g of j.data) for (const m of (g.matchList || [])) list.push(m);
+  out.checked = list.length;
+  for (const m of list) {
+    if (m.footMatchState !== -1) continue;
+    if (m.homeScore == null || m.awayScore == null) continue;
+    out.finished += 1;
+    const r = await pool.query(
+      `update matches set st = 'ft', sc_h = $2, sc_a = $3, ht_h = $5, ht_a = $6, min = 90
+       where (id = $1 or jc = $4) and st <> 'ft'`,
+      ['jc' + m.matchId, m.homeScore, m.awayScore, m.lotteryId,
+        m.homeHalfScore == null ? null : m.homeHalfScore,
+        m.awayHalfScore == null ? null : m.awayHalfScore]);
+    out.updated += r.rowCount;
+  }
+  out.time = new Date().toISOString();
+  return out;
+}
+
+async function hasLogo(pool, id) { const r = await pool.query('select logo from teams where id = $1', [id]); return !!(r.rows[0] && r.rows[0].logo); }
+
+module.exports = { syncJc, syncJcResults, mapOdds, kickoffLocal, lgOf, fetchList, fetchMore };

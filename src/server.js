@@ -382,8 +382,8 @@ app.get('/api/logo/:tid', async (req, res) => {
 
 app.get('/api/bootstrap', async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
-  maybeSyncDaily();
-  maybeSyncResults();
+  maybeSyncJc();
+  maybeSyncJcResults();
   maybeSyncLogos();
   try {
     const [teams, matches, news, leagues, parlay] = await Promise.all([
@@ -402,7 +402,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
     const matchList = matches.rows.map((m) => ({
       id: m.id, lg: m.lg, h: m.h, a: m.a, st: m.st, min: m.min || 0,
       sc: m.sc_h === null || m.sc_a === null ? null : [m.sc_h, m.sc_a],
-      day: m.day, time: m.time, venue: m.venue, ref: m.ref, o: m.odds,
+      day: m.day, time: m.time, venue: m.venue, ref: m.ref, o: m.odds, jc: m.jc,
     }));
     const labels = await getSetting('lg_labels');
     res.json({
@@ -574,7 +574,8 @@ function legResult(it, match) {
   if (mk === 'ah') {
     const hcap = normLine(o.ahl);
     if (hcap === null) return 'unknown';
-    const margin = pk === 'h' ? diff + hcap : -diff - hcap;
+    const margin = pk === 'h' ? diff + hcap : (pk === 'd' ? diff + hcap : -diff - hcap);
+    if (pk === 'd') return margin === 0 ? 'win' : 'lose';
     if (margin > 0) return 'win';
     if (margin < 0) return 'lose';
     return 'push';
@@ -591,6 +592,13 @@ function legResult(it, match) {
     const n = Number(String(pk).replace('g', ''));
     if (!Number.isFinite(n)) return 'unknown';
     return total === n ? 'win' : 'lose';
+  }
+  if (mk === 'htft') {
+    const hh = Number(match.ht_h);
+    const ha = Number(match.ht_a);
+    if (!Number.isFinite(hh) || !Number.isFinite(ha)) return 'unknown';
+    const pick = (hh - ha > 0 ? 'h' : (hh - ha === 0 ? 'd' : 'a')) + (diff > 0 ? 'h' : (diff === 0 ? 'd' : 'a'));
+    return pick === pk ? 'win' : 'lose';
   }
   if (mk === 'score') {
     const d = String(pk).replace('s', '');
@@ -645,7 +653,7 @@ async function settlePendingBets() {
   if (!bets.length) return summary;
   const mids = new Set();
   for (const b of bets) for (const it of b.items || []) if (it && it.mid) mids.add(String(it.mid));
-  const { rows: ms } = await pool.query('select id, st, sc_h, sc_a, odds from matches where id = any($1::text[])', [Array.from(mids)]);
+  const { rows: ms } = await pool.query('select id, st, sc_h, sc_a, ht_h, ht_a, odds from matches where id = any($1::text[])', [Array.from(mids)]);
   const mmap = new Map(ms.map((m) => [m.id, m]));
   const cfg = await getSetting('parlay');
   for (const b of bets) {
@@ -1067,6 +1075,7 @@ app.get('/api/admin/ledger/:uid', requireAdmin, async (req, res, next) => {
 
 /* ---------------- 真实赛事同步（The Odds API） ---------------- */
 const feed = require('./feed');
+const jcFeed = require('./jc');
 let lastSync = null;
 let syncing = false;
 
@@ -1262,6 +1271,34 @@ app.get('/api/admin/results', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+app.get('/api/admin/jc', requireAdmin, async (req, res, next) => {
+  try {
+    const r = await pool.query("select value from settings where key = 'jc_last'");
+    res.json({ last: r.rows[0] ? r.rows[0].value : null });
+  } catch (e) { next(e); }
+});
+
+app.post('/api/admin/jc', requireAdmin, async (req, res, next) => {
+  try {
+    const summary = await runJc(true);
+    res.json(summary);
+  } catch (e) { next(e); }
+});
+
+app.get('/api/admin/jcresults', requireAdmin, async (req, res, next) => {
+  try {
+    const r = await pool.query("select value from settings where key = 'jc_results_last'");
+    res.json({ last: r.rows[0] ? r.rows[0].value : null });
+  } catch (e) { next(e); }
+});
+
+app.post('/api/admin/jcresults', requireAdmin, async (req, res, next) => {
+  try {
+    const summary = await runJcResults(true);
+    res.json(summary);
+  } catch (e) { next(e); }
+});
+
 app.post('/api/admin/results', requireAdmin, async (req, res, next) => {
   try {
     const summary = await runResultsSync(true);
@@ -1283,6 +1320,53 @@ app.post('/api/admin/sync', requireAdmin, async (req, res, next) => {
     res.json(summary);
   } catch (e) { next(e); }
 });
+
+
+/* ---------------- 竞彩足球（中国体彩）每日同步 ---------------- */
+let jcRunning = false;
+async function runJc(force) {
+  if (jcRunning) return { ok: false, error: '竞彩同步正在进行中' };
+  jcRunning = true;
+  try {
+    const summary = await jcFeed.syncJc(pool, { limit: 90 });
+    await setSetting('jc_last', { time: new Date().toISOString(), day: summary.day, upserted: summary.upserted, merged: summary.merged, errors: (summary.errors || []).slice(0, 5) });
+    return summary;
+  } catch (e) {
+    return { ok: false, error: e.message };
+  } finally { jcRunning = false; }
+}
+async function maybeSyncJc() {
+  if (jcRunning) return;
+  try {
+    const last = await getSetting('jc_last');
+    const ms = last && last.time ? new Date(last.time).getTime() : 0;
+    if (Date.now() - ms < 60 * 60 * 1000) return;
+    runJc().catch(() => {});
+  } catch (e) { /* 忽略 */ }
+}
+
+let jcResRunning = false;
+async function runJcResults(force) {
+  if (jcResRunning) return { ok: false, error: '竞彩赛果同步正在进行中' };
+  jcResRunning = true;
+  try {
+    const summary = await jcFeed.syncJcResults(pool);
+    const settle = await settlePendingBets();
+    await setSetting('jc_results_last', { time: new Date().toISOString(), checked: summary.checked, finished: summary.finished, updated: summary.updated, settle });
+    return Object.assign({}, summary, { settle });
+  } catch (e) {
+    return { ok: false, error: e.message };
+  } finally { jcResRunning = false; }
+}
+async function maybeSyncJcResults() {
+  if (jcResRunning) return;
+  try {
+    const last = await getSetting('jc_results_last');
+    const ms = last && last.time ? new Date(last.time).getTime() : 0;
+    if (Date.now() - ms < 20 * 60 * 1000) return;
+    runJcResults().catch(() => {});
+  } catch (e) { /* 忽略 */ }
+}
 
 /* ---------------- 静态资源 ---------------- */
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
