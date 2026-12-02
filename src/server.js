@@ -722,7 +722,7 @@ app.post('/api/bets', requirePlayer, async (req, res, next) => {
     const cfg = await getSetting('parlay');
     const resolved = await resolveOdds(items);
     if (resolved === 'ended') return res.status(400).json({ error: '该赛事已结束，无法投注' });
-    if (resolved === 'closed') return res.status(400).json({ error: '该赛事已封彩（开赛前10分钟停止下注）' });
+    if (resolved === 'closed') return res.status(400).json({ error: '本场比赛已封彩（开赛前10分钟停止下注）' });
     if (!resolved) return res.status(400).json({ error: '赛事或赔率已变化，请刷新页面后重试' });
     const retNum = computeReturn(amount, resolved, cfg);
     if (retNum === null) return res.status(400).json({ error: '赔率数据异常，请刷新页面后重试' });

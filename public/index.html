@@ -1024,7 +1024,7 @@ function matchCard(m, opts){
       '<div class="team away"><span class="nm">'+tname(m.a)+'</span>'+crest(m.a,36)+'</div>'+
     '</div>'+
     (m.closed
-      ? '<div class="mc-odds"><span class="ln" style="opacity:.85;font-weight:600">'+L('已封彩 · 开赛前10分钟停止下注','Closed · betting stops 10 min before kick-off')+'</span></div>'
+      ? '<div class="mc-odds"><span class="ln" style="opacity:.85;font-weight:600">'+L('本场已封彩 · 开赛前10分钟停止下注','This match is closed · betting stops 10 min before kick-off')+'</span></div>'
       : (hasOdds
         ? '<div class="mc-odds">'+
             oddsBtn(m,'h',L('主胜','Home'),o.h)+
@@ -1356,7 +1356,7 @@ function marketBlock(m, mkts, k1, k2, groupLabel){
   if(m.closed){
     return '<div class="market" style="background:transparent;padding:0;border:0">'+
       '<div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;color:var(--t2);font-size:12.5px;font-weight:600">'+
-      L('已封彩 · 开赛前10分钟停止下注','Closed · betting stops 10 minutes before kick-off')+'</div></div>';
+      L('本场已封彩 · 开赛前10分钟停止下注','This match is closed · betting stops 10 minutes before kick-off')+'</div></div>';
   }
   var inner = '';
   [k1,k2].forEach(function(k){
@@ -1931,7 +1931,7 @@ function renderAdmin(){
 function togglePick(mid, mk, pk){
   var m = matchById(mid);
   if(!m) return;
-  if(m.closed && (m.st === 'up' || m.st === 'live')){ toast(L('该场已封彩，开赛前10分钟停止下注','Betting closed 10 minutes before kick-off')); return; }
+  if(m.closed && (m.st === 'up' || m.st === 'live')){ toast(L('本场已封彩，开赛前10分钟停止下注','This match is closed 10 minutes before kick-off')); return; }
   var mkObj = marketsFor(m)[mk];
   var p = null;
   mkObj.picks.forEach(function(x){ if(x.k === pk) p = x; });
