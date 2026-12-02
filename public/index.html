@@ -1567,7 +1567,9 @@ function paneH2H(m){
 function renderDetailBar(){
   var n = state.slip.length;
   var last = n ? state.slip[n-1] : null;
-  var mode = last ? L(marketsFor(matchById(last.mid))[last.mk].cn, marketsFor(matchById(last.mid))[last.mk].en) : L('未选择','None');
+  var lastMatch = last ? matchById(last.mid) : null;
+  var lastMkt = lastMatch ? marketsFor(lastMatch)[last.mk] : null;
+  var mode = lastMkt ? L(lastMkt.cn, lastMkt.en) : L('未选择','None');
   var amts = [5000,10000,50000,100000];
   var html = '<div class="slipbar"><div class="in" style="flex-direction:column;align-items:stretch;gap:8px">'+
     '<div style="display:flex;align-items:center;gap:10px">'+
