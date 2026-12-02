@@ -351,6 +351,17 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+/* GitHub Actions 每 5 分钟调用：保活 + 按 10 分钟节流同步竞彩赛果并结算 */
+app.get('/api/cron/tick', async (req, res) => {
+  try {
+    await pool.query('select 1');
+  } catch (e) {
+    return res.status(503).json({ ok: false, db: 'down', error: e.message });
+  }
+  const triggered = await maybeSyncJcResults(10 * 60 * 1000);
+  res.json({ ok: true, db: 'up', sync: triggered ? 'triggered' : 'skipped', time: new Date().toISOString() });
+});
+
 /* 免费实例会休眠，靠“有人访问时检查是否超过 20 小时没同步”来实现每天自动更新 */
 async function maybeSyncDaily() {
   if (syncing || !ODDS_API_KEY) return;
@@ -1506,14 +1517,15 @@ async function runJcResults(force) {
     return { ok: false, error: e.message };
   } finally { jcResRunning = false; }
 }
-async function maybeSyncJcResults() {
-  if (jcResRunning) return;
+async function maybeSyncJcResults(gapMs) {
+  if (jcResRunning) return false;
   try {
     const last = await getSetting('jc_results_last');
     const ms = last && last.time ? new Date(last.time).getTime() : 0;
-    if (Date.now() - ms < 20 * 60 * 1000) return;
+    if (Date.now() - ms < (gapMs || 20 * 60 * 1000)) return false;
     runJcResults().catch(() => {});
-  } catch (e) { /* 忽略 */ }
+    return true;
+  } catch (e) { return false; }
 }
 
 let statsRunning = false;

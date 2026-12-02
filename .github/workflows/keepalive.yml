@@ -10,11 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Ping site
+      - name: Ping site and sync results
         run: |
           for i in 1 2 3; do
-            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 90 https://xsports-football.onrender.com/api/health) || true
+            body=$(curl -sS --max-time 90 -w "\n%{http_code}" https://xsports-football.onrender.com/api/cron/tick) || true
+            code=$(printf '%s\n' "$body" | tail -n1)
             echo "attempt $i: HTTP $code"
+            echo "$body" | head -n -1
             if [ "$code" = "200" ]; then exit 0; fi
             sleep 15
           done
