@@ -317,7 +317,21 @@ async function syncFixtures(pool, opts) {
       if (!hid) { unmatched.push(ev.home_team); if (opts.allowNewTeams !== false) hid = await ensureTeam(pool, ev.home_team, item.lg, cache); }
       if (!aid) { unmatched.push(ev.away_team); if (opts.allowNewTeams !== false) aid = await ensureTeam(pool, ev.away_team, item.lg, cache); }
       if (!hid || !aid) { summary.skipped += 1; summary.dropped.push(ev.home_team + ' vs ' + ev.away_team); continue; }
-      if (hid === aid) { summary.skipped += 1; summary.dropped.push('同队:' + ev.home_team); continue; }
+      if (hid === aid) {
+        // 两支不同球队被匹配成同一支（例如 Paris Saint Germain vs Paris FC）：给客队单独建队，绝不丢比赛
+        if (norm(ev.home_team) === norm(ev.away_team)) {
+          summary.skipped += 1;
+          summary.dropped.push('重复同队:' + ev.home_team);
+          continue;
+        }
+        const awayId = await ensureTeam(pool, ev.away_team, item.lg, cache);
+        if (!awayId || awayId === hid) {
+          summary.skipped += 1;
+          summary.dropped.push('同队:' + ev.home_team + ' vs ' + ev.away_team);
+          continue;
+        }
+        aid = awayId;
+      }
       const k = kickoffLocal(ev.commence_time);
       const id = 'fx' + crypto.createHash('sha1').update(`${item.lg}|${ev.commence_time}|${ev.home_team}|${ev.away_team}`).digest('hex').slice(0, 8);
       const st = statusOf(k.ms, nowMs);
