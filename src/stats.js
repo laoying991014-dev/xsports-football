@@ -25,7 +25,14 @@ async function getJson(url) {
   }
 }
 
+const CN_ALIAS = {
+  MNC: '曼彻斯特城', MAN: '曼彻斯特联', ROMA: '罗马', DOR: '多特蒙德', SCF: '弗赖堡',
+  FCA: '奥格斯堡', VFB: '斯图加特', KOE: '科隆', TSG: '霍芬海姆', S04: '沙尔克04',
+  FCU: '柏林联合', HSV: '汉堡', SCP: '帕德博恩', RAC: '桑坦德竞技', MNS: '勒芒',
+};
+
 function cnOf(cnMap, ab, name) {
+  if (CN_ALIAS[String(ab || '').toUpperCase()]) return CN_ALIAS[String(ab || '').toUpperCase()];
   if (!cnMap) return '';
   const byName = cnMap['N:' + String(name || '').toLowerCase()];
   const byAb = cnMap[String(ab || '').toUpperCase()];
