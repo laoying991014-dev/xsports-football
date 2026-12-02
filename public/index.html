@@ -529,7 +529,7 @@ var state = {
   tab: 'match',
   filter: 'all',
   slip: [],
-  stake: 5000,
+  stake: 10000,
   balance: 0,
   bets: [],
   ledger: [],
@@ -558,8 +558,9 @@ function loadState(){
     var o = JSON.parse(raw);
     if(o.lang) state.lang = o.lang;
     if(Array.isArray(o.slip)) state.slip = o.slip;
-    if(typeof o.stake === 'number') state.stake = o.stake >= 1000 ? o.stake : 5000;
+    if(typeof o.stake === 'number') state.stake = o.stake >= 1000 ? o.stake : 10000;
     if(Array.isArray(o.follows)) state.follows = o.follows.filter(function(x){ return typeof x === 'string'; });
+    fixStake();
   }catch(e){}
 }
 
@@ -1030,6 +1031,14 @@ function parlayPct(n){
   if(!PARLAY || !PARLAY.enabled || n <= 1) return 0;
   var v = Number((PARLAY.bonus || {})[String(n)] || 0);
   return v > 0 ? v : 0;
+}
+function minStake(){ return state.slip.length > 1 ? 1000 : 10000; }
+function stakePresets(){ return state.slip.length > 1 ? [1000,5000,10000,50000,100000] : [10000,50000,100000]; }
+function fixStake(){ if(state.stake < minStake()) state.stake = minStake(); }
+function minStakeTip(){
+  return state.slip.length > 1
+    ? L('串关最低投注 1,000 积分','Parlay minimum 1,000 pts')
+    : L('单关最低投注 10,000 积分','Single bet minimum 10,000 pts');
 }
 function potentialReturn(){
   if(!state.slip.length) return 0;
@@ -1695,11 +1704,11 @@ function renderBet(){
       state.slip.map(slipItemHtml).join('')+'</div>';
 
     html += '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:13.5px">'+L('投注金额','Stake')+'</h2></div>'+
-      '<div class="amtgrid">'+[5000,10000,50000,100000].map(function(a){
+      '<div class="amtgrid">'+stakePresets().map(function(a){
         return '<button class="amt '+(state.stake===a?'on':'')+'" data-act="amt" data-v="'+a+'">'+a+'</button>';
       }).join('')+'</div>'+
-      '<input class="amtin" id="stakeInput" type="number" min="1" placeholder="'+L('自定义金额','Custom amount')+'" value="'+state.stake+'">'+
-      '<div style="font-size:10.5px;color:var(--t3);margin-top:7px">'+L('可用余额','Available')+'：<span style="color:#00C878;font-family:Barlow">'+money(state.balance)+'</span> '+L('积分','pts')+'</div></div>';
+      '<input class="amtin" id="stakeInput" type="number" min="'+minStake()+'" placeholder="'+L('自定义金额','Custom amount')+'" value="'+state.stake+'">'+
+      '<div style="font-size:10.5px;color:var(--t3);margin-top:7px">'+L('可用余额','Available')+'：<span style="color:#00C878;font-family:Barlow">'+money(state.balance)+'</span> '+L('积分','pts')+' · '+minStakeTip()+'</div></div>';
 
     html += '<div class="card"><div class="sec-h" style="margin-bottom:6px"><span class="bar"></span><h2 style="font-size:13.5px">'+L('投注信息','Bet summary')+'</h2></div>'+betSummaryHtml()+'</div>';
 
@@ -2056,7 +2065,7 @@ function togglePick(mid, mk, pk){
     state.slip.push({mid:mid, mk:mk, pk:pk, od:p.od});
     toast(L('已加入投注单','Added to bet slip'));
   }
-  saveState(); render();
+  saveState(); fixStake(); render();
 }
 
 function summaryHtml(compact){
@@ -2079,10 +2088,10 @@ function openBetSheet(){
     '<div class="sheet-b">'+
       '<div style="margin:-4px 0 10px">'+rows+'</div>'+
       '<div style="font-size:11px;color:var(--t3);margin:10px 0 6px">'+L('投注金额（虚拟积分）','Stake (virtual points)')+'</div>'+
-      '<div class="amtgrid">'+[5000,10000,50000,100000].map(function(a){
+      '<div class="amtgrid">'+stakePresets().map(function(a){
         return '<button class="amt '+(state.stake===a?'on':'')+'" data-act="amt" data-v="'+a+'">'+a+'</button>';
       }).join('')+'</div>'+
-      '<input class="amtin" id="stakeInput" type="number" min="1" value="'+state.stake+'" placeholder="'+L('自定义金额','Custom')+'">'+
+      '<input class="amtin" id="stakeInput" type="number" min="'+minStake()+'" value="'+state.stake+'" placeholder="'+L('自定义金额','Custom')+'">'+
       '<div style="margin-top:12px">'+summaryHtml()+'</div>'+
     '</div>'+
     '<div class="sheet-f"><button class="btn btn-p btn-lg" style="width:100%" data-act="confirmSheet">'+L('确认投注','Confirm bet')+'</button>'+
@@ -2094,6 +2103,7 @@ function openConfirmSheet(){
   if(!state.user.loggedIn){ closeModal(); go('login'); toast(L('请先登录后再投注','Please sign in before betting')); return; }
   if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
   if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
+  if(state.stake < minStake()){ toast(minStakeTip()); return; }
   if(state.stake > state.balance){ toast(L('积分不足，请先充值积分','Not enough points — please top up')); return; }
   var items = state.slip.map(function(s){
     var m = matchById(s.mid), mk = marketsFor(m)[s.mk], p = null;
@@ -2127,6 +2137,7 @@ function placeBet(){
   if(!state.user.loggedIn){ closeModal(); go('login'); toast(L('请先登录后再投注','Please sign in before betting')); return; }
   if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
   if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
+  if(state.stake < minStake()){ toast(minStakeTip()); return; }
   if(state.stake > state.balance){ toast(L('积分不足，请先充值积分','Not enough points — please top up')); return; }
   var closedSel = state.slip.some(function(s){ var mm = matchById(s.mid); return mm && mm.closed && (mm.st === 'up' || mm.st === 'live'); });
   if(closedSel){ toast(L('投注单里有已封彩的比赛，请移除后再投注','Your slip contains a closed match — remove it first')); return; }
@@ -2306,6 +2317,7 @@ document.addEventListener('click', function(e){
   }
   if(act === 'removeSlip'){
     state.slip.splice(+el.getAttribute('data-i'), 1);
+    fixStake();
     saveState();
     var sheetOpen = !!document.getElementById('modal-root').innerHTML;
     render();
