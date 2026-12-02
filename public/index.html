@@ -1144,12 +1144,12 @@ function renderHome(){
   html += '<section class="hero"><div class="stripes"></div><div class="ringc"></div>'+
     '<div class="hero-l"><div class="hero-top"><span class="pill pill-green">◆ '+L('今日焦点','MATCH OF THE DAY')+'</span>'+
     '<span>'+lgName(focus.lg)+'</span><span>·</span><span>'+fmtTime(focus)+'</span>'+
-    (focus.st === 'live' ? '<span class="pill-live"><i></i>'+liveText(focus)+'</span>' : (focus.closed ? '<span class="pill" style="color:#FFC14D">'+L('已封彩','Closed')+'</span>' : '<span class="pill">'+L('未开始','Upcoming')+'</span>'))+
+    (focus.st === 'live' ? '<span class="pill-live"><i></i>'+liveText(focus)+'</span>' : (focus.st === 'ft' || focus.st === 'finished' ? '<span class="pill">'+L('已结束','Full time')+'</span>' : (focus.closed ? '<span class="pill" style="color:#FFC14D">'+L('已封彩','Closed')+'</span>' : '<span class="pill">'+L('未开始','Upcoming')+'</span>')))+
     '</div>'+
     '<div class="hsb">'+
       '<div class="hsb-team">'+crest(focus.h,56)+'<span class="nm">'+tname(focus.h)+'</span><span class="rl">'+L('主队','Home')+'</span></div>'+
       '<div class="hsb-mid"><div class="hsb-sc"><span class="num">'+(focus.sc?focus.sc[0]:'-')+'</span><span class="c">:</span><span class="num">'+(focus.sc?focus.sc[1]:'-')+'</span></div>'+
-        '<span class="hsb-note">'+(focus.st==='live'? L('比分实时更新中','Live score updating') : L('等待开赛','Waiting for kick-off'))+'</span></div>'+
+        '<span class="hsb-note">'+(focus.st==='live'? L('比分实时更新中','Live score updating') : (focus.st==='ft'||focus.st==='finished' ? L('比赛已结束','Match finished') : L('等待开赛','Waiting for kick-off')))+'</span></div>'+
       '<div class="hsb-team">'+crest(focus.a,56)+'<span class="nm">'+tname(focus.a)+'</span><span class="rl">'+L('客队','Away')+'</span></div>'+
     '</div></div>'+
     '<div class="hero-r"><div class="hero-odds">'+
