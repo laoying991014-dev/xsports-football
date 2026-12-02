@@ -968,12 +968,20 @@ async function runSync(opts) {
 /* 自动比分回写 + 自动派奖：比赛结束约 95 分钟后，抓真实比分写库，再跑结算 */
 let resultsRunning = false;
 
+/* 比分服务 Key：优先环境变量，其次数据库 settings（这样不用改 Render 后台也能启用） */
+async function apiFootballKey() {
+  if (API_FOOTBALL_KEY) return API_FOOTBALL_KEY;
+  const v = await getSetting('api_football_key');
+  return (v && v.key) ? String(v.key) : '';
+}
+
 async function runResultsSync(force) {
   if (resultsRunning) return { ok: false, error: '结算同步进行中' };
-  if (!API_FOOTBALL_KEY) return { ok: false, error: '未配置 API_FOOTBALL_KEY' };
+  const key = await apiFootballKey();
+  if (!key) return { ok: false, error: '未配置比分服务 Key' };
   resultsRunning = true;
   try {
-    const summary = await feed.syncResults(pool, { apiKey: API_FOOTBALL_KEY });
+    const summary = await feed.syncResults(pool, { apiKey: key });
     if (summary && summary.ok) {
       let settle = null;
       if (summary.updated && summary.updated.length) {
@@ -998,7 +1006,8 @@ async function runResultsSync(force) {
 
 /* 有人访问时触发：45 分钟内不重复查（api-football 免费 100 次/天，一次最多 2 次请求） */
 async function maybeSyncResults() {
-  if (resultsRunning || !API_FOOTBALL_KEY) return;
+  if (resultsRunning) return;
+  if (!(await apiFootballKey())) return;
   try {
     const last = await getSetting('results_last');
     const ms = last && last.checkedAt ? new Date(last.checkedAt).getTime() : 0;
@@ -1026,7 +1035,7 @@ app.get('/api/admin/sync', requireAdmin, async (req, res, next) => {
 app.get('/api/admin/results', requireAdmin, async (req, res, next) => {
   try {
     const r = await pool.query("select value from settings where key = 'results_last'");
-    res.json({ configured: !!API_FOOTBALL_KEY, last: r.rows[0] ? r.rows[0].value : null });
+    res.json({ configured: !!(await apiFootballKey()), last: r.rows[0] ? r.rows[0].value : null });
   } catch (e) { next(e); }
 });
 
