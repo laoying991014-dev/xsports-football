@@ -719,7 +719,7 @@ function bootData(){
   var done = false;
   function start(){ if(done) return; done = true; bootRoute(); }
   fetch('/api/bootstrap', {cache:'no-store'}).then(function(r){ return r.json(); })
-    .then(function(d){ applyBootstrap(d); reloadAccount(); start(); })
+    .then(function(d){ applyBootstrap(d); reloadAccount(); done = true; bootRoute(); })
     .catch(function(){ start(); });
   setTimeout(function(){ if(!done) start(); }, 2500);
 }
