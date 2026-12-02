@@ -404,6 +404,8 @@ app.get('/api/bootstrap', async (req, res, next) => {
       id: m.id, lg: m.lg, h: m.h, a: m.a, st: m.st, min: m.min || 0,
       sc: m.sc_h === null || m.sc_a === null ? null : [m.sc_h, m.sc_a],
       day: m.day, time: m.time, venue: m.venue, ref: m.ref, o: m.odds, jc: m.jc,
+      closed: (m.st === 'up' || m.st === 'live') && isClosed(m),
+      closeAt: kickoffTs(m) === null ? null : new Date(kickoffTs(m) - CLOSE_BEFORE_MS).toISOString(),
     }));
     const labels = await getSetting('lg_labels');
     res.json({
@@ -524,10 +526,22 @@ function computeReturn(stake, items, p) {
   return Math.round(total * 100) / 100;
 }
 
+/* 开赛前 10 分钟封盘：day/time 为缅甸当地时间（UTC+6:30） */
+const CLOSE_BEFORE_MS = 10 * 60 * 1000;
+function kickoffTs(row) {
+  if (!row || !row.day || !row.time) return null;
+  const t = Date.parse(String(row.day).slice(0, 10) + 'T' + String(row.time).slice(0, 5) + ':00+06:30');
+  return Number.isFinite(t) ? t : null;
+}
+function isClosed(row) {
+  const ko = kickoffTs(row);
+  return ko !== null && Date.now() >= ko - CLOSE_BEFORE_MS;
+}
+
 /* 服务端核对赔率：胜平负 / 让球 / 大小球 以数据库赔率为准，赛事不存在则拒单 */
 async function resolveOdds(items) {
   const ids = Array.from(new Set(items.map((i) => (i && i.mid) || '').filter(Boolean)));
-  const { rows } = await pool.query('select id, odds, st from matches where id = any($1::text[])', [ids]);
+  const { rows } = await pool.query('select id, odds, st, day, time from matches where id = any($1::text[])', [ids]);
   const map = new Map(rows.map((r) => [r.id, r]));
   const out = [];
   for (const it of items) {
@@ -535,6 +549,7 @@ async function resolveOdds(items) {
     const row = map.get(String(it.mid));
     if (!row) return null;
     if (row.st === 'ft' || row.st === 'finished') return 'ended'; // 已结束赛事不再接受投注
+    if (isClosed(row)) return 'closed'; // 开赛前 10 分钟停止下注
     const o = row.odds || {};
     let od = Number(it.od);
     if (it.mk === '1x2') od = Number(o[it.pk]);
@@ -707,6 +722,7 @@ app.post('/api/bets', requirePlayer, async (req, res, next) => {
     const cfg = await getSetting('parlay');
     const resolved = await resolveOdds(items);
     if (resolved === 'ended') return res.status(400).json({ error: '该赛事已结束，无法投注' });
+    if (resolved === 'closed') return res.status(400).json({ error: '该赛事已封彩（开赛前10分钟停止下注）' });
     if (!resolved) return res.status(400).json({ error: '赛事或赔率已变化，请刷新页面后重试' });
     const retNum = computeReturn(amount, resolved, cfg);
     if (retNum === null) return res.status(400).json({ error: '赔率数据异常，请刷新页面后重试' });

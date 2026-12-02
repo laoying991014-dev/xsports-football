@@ -133,6 +133,7 @@ main{padding:14px 0 calc(var(--nav-h) + 40px)}
 .state.live{background:rgba(255,77,94,.15);color:#FF707D;border:1px solid rgba(255,77,94,.32)}
 .state.up{background:rgba(255,255,255,.06);color:var(--t2);border:1px solid var(--line)}
 .state.ft{background:rgba(255,255,255,.05);color:var(--t3);border:1px solid var(--line)}
+.state.closed{background:rgba(255,176,32,.14);color:#FFC14D;border:1px solid rgba(255,176,32,.32)}
 .mc-body{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-top:13px}
 .team{display:flex;align-items:center;gap:8px;min-width:0}
 .team.away{flex-direction:row-reverse}
@@ -713,11 +714,11 @@ function matchById(id){ for(var i=0;i<MATCHES.length;i++){ if(MATCHES[i].id === 
 function liveMin(m){ return Math.min(90, (m.min || 0)); }
 
 function stateLabel(m){
-  if(m.st === 'live') return L('进行中','LIVE') + " <span data-min-for=\"" + m.id + "\">" + liveMin(m) + "'</span>";
-  if(m.st === 'up') return L('未开始','Upcoming');
+  if(m.st === 'live') return L('进行中','LIVE') + " <span data-min-for=\"" + m.id + "\">" + liveMin(m) + "'</span>" + (m.closed ? ' · ' + L('已封彩','Closed') : '');
+  if(m.st === 'up') return m.closed ? L('已封彩','Closed') : L('未开始','Upcoming');
   return L('已结束','Full time');
 }
-function stateClass(m){ return m.st === 'live' ? 'live' : (m.st === 'up' ? 'up' : 'ft'); }
+function stateClass(m){ return m.st === 'live' ? 'live' : (m.st === 'up' ? (m.closed ? 'closed' : 'up') : 'ft'); }
 function dayLabel(d){
   if(d === 'today') return L('今天','Today');
   if(d === 'tmr') return L('明天','Tomorrow');
@@ -1022,13 +1023,15 @@ function matchCard(m, opts){
       scHtml+
       '<div class="team away"><span class="nm">'+tname(m.a)+'</span>'+crest(m.a,36)+'</div>'+
     '</div>'+
-    (hasOdds
-      ? '<div class="mc-odds">'+
-          oddsBtn(m,'h',L('主胜','Home'),o.h)+
-          oddsBtn(m,'d',L('平局','Draw'),o.d)+
-          oddsBtn(m,'a',L('客胜','Away'),o.a)+
-        '</div>'
-      : '<div class="mc-odds"><span class="ln" style="opacity:.7">'+L('该场暂无赔率，暂不可投注','No odds available yet')+'</span></div>')+
+    (m.closed
+      ? '<div class="mc-odds"><span class="ln" style="opacity:.85;font-weight:600">'+L('已封彩 · 开赛前10分钟停止下注','Closed · betting stops 10 min before kick-off')+'</span></div>'
+      : (hasOdds
+        ? '<div class="mc-odds">'+
+            oddsBtn(m,'h',L('主胜','Home'),o.h)+
+            oddsBtn(m,'d',L('平局','Draw'),o.d)+
+            oddsBtn(m,'a',L('客胜','Away'),o.a)+
+          '</div>'
+        : '<div class="mc-odds"><span class="ln" style="opacity:.7">'+L('该场暂无赔率，暂不可投注','No odds available yet')+'</span></div>'))+
     '<div class="mc-foot">'+
       '<span class="ln">'+L('让球','AH')+' <b>'+(o.ahl != null ? o.ahl : '—')+'</b></span>'+
       '<span class="ln">'+L('大小','O/U')+' <b>'+(o.oul != null ? o.oul : '—')+'</b></span>'+
@@ -1066,7 +1069,7 @@ function renderHome(){
   html += '<section class="hero"><div class="stripes"></div><div class="ringc"></div>'+
     '<div class="hero-l"><div class="hero-top"><span class="pill pill-green">◆ '+L('今日焦点','MATCH OF THE DAY')+'</span>'+
     '<span>'+lgName(focus.lg)+'</span><span>·</span><span>'+fmtTime(focus)+'</span>'+
-    (focus.st === 'live' ? '<span class="pill-live"><i></i>'+L('进行中','LIVE')+" <span data-min-for=\""+focus.id+"\">"+liveMin(focus)+"'</span></span>" : '<span class="pill">'+L('未开始','Upcoming')+'</span>')+
+    (focus.st === 'live' ? '<span class="pill-live"><i></i>'+L('进行中','LIVE')+" <span data-min-for=\""+focus.id+"\">"+liveMin(focus)+"'</span></span>" : (focus.closed ? '<span class="pill" style="color:#FFC14D">'+L('已封彩','Closed')+'</span>' : '<span class="pill">'+L('未开始','Upcoming')+'</span>'))+
     '</div>'+
     '<div class="hsb">'+
       '<div class="hsb-team">'+crest(focus.h,56)+'<span class="nm">'+tname(focus.h)+'</span><span class="rl">'+L('主队','Home')+'</span></div>'+
@@ -1350,6 +1353,11 @@ function renderDetail(){
 }
 
 function marketBlock(m, mkts, k1, k2, groupLabel){
+  if(m.closed){
+    return '<div class="market" style="background:transparent;padding:0;border:0">'+
+      '<div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;color:var(--t2);font-size:12.5px;font-weight:600">'+
+      L('已封彩 · 开赛前10分钟停止下注','Closed · betting stops 10 minutes before kick-off')+'</div></div>';
+  }
   var inner = '';
   [k1,k2].forEach(function(k){
     var mk = mkts[k];
@@ -1360,7 +1368,7 @@ function marketBlock(m, mkts, k1, k2, groupLabel){
       '<div class="picks '+mk.layout+'">';
     mk.picks.forEach(function(p){
       var on = state.slip.some(function(s){ return s.mid===m.id && s.mk===k && s.pk===p.k; });
-      html += '<button class="pick '+(on?'on':'')+'" data-act="pick" data-id="'+m.id+'" data-mk="'+k+'" data-pk="'+p.k+'">'+
+      inner += '<button class="pick '+(on?'on':'')+'" data-act="pick" data-id="'+m.id+'" data-mk="'+k+'" data-pk="'+p.k+'">'+
         '<em>'+L(p.cn,p.en)+'</em><b>'+n2(p.od)+'</b></button>';
     });
     inner += '</div></div>';
@@ -1923,6 +1931,7 @@ function renderAdmin(){
 function togglePick(mid, mk, pk){
   var m = matchById(mid);
   if(!m) return;
+  if(m.closed && (m.st === 'up' || m.st === 'live')){ toast(L('该场已封彩，开赛前10分钟停止下注','Betting closed 10 minutes before kick-off')); return; }
   var mkObj = marketsFor(m)[mk];
   var p = null;
   mkObj.picks.forEach(function(x){ if(x.k === pk) p = x; });
@@ -2010,6 +2019,8 @@ function placeBet(){
   if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
   if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
   if(state.stake > state.balance){ toast(L('积分不足，请先充值积分','Not enough points — please top up')); return; }
+  var closedSel = state.slip.some(function(s){ var mm = matchById(s.mid); return mm && mm.closed && (mm.st === 'up' || mm.st === 'live'); });
+  if(closedSel){ toast(L('投注单里有已封彩的比赛，请移除后再投注','Your slip contains a closed match — remove it first')); return; }
   _sending = true;
   var ret = potentialReturn();
   var id = orderNo();
