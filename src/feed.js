@@ -41,6 +41,17 @@ const LG_CN = {
   UEFA_EUROPA_CONFERENCE_LEAGUE: ['欧协联', 'Conference League'], UEFA_NATIONS_LEAGUE: ['欧国联', 'Nations League'],
   AFC_CHAMPIONS_LEAGUE: ['亚冠', 'AFC Champions League'], UEFA_CHAMPS_LEAGUE_WOMEN: ['女足欧冠', "Women's Champions League"],
   UEFA_EURO_QUALIFIERS: ['欧洲杯预选', 'Euro Qualifiers'], FIFA_CLUB_WORLD_CUP: ['世俱杯', 'Club World Cup'],
+  ARGENTINA_PRIMERA_DIVISION: ['阿甲', 'Primera Division'], AUSTRALIA_ALEAGUE: ['澳超', 'A-League'],
+  ENGLAND_CHAMPIONSHIP: ['英冠', 'Championship'], ENGLAND_LEAGUE_ONE: ['英甲', 'League One'],
+  ENGLAND_LEAGUE_TWO: ['英乙', 'League Two'], SPAIN_SEGUNDA_DIVISION: ['西乙', 'Segunda Division'],
+  ITALY_SERIE_B: ['意乙', 'Serie B'], GERMANY_2_BUNDESLIGA: ['德乙', '2. Bundesliga'],
+  FRANCE_LIGUE_2: ['法乙', 'Ligue 2'], NETHERLANDS_EREDIVISIE: ['荷甲', 'Eredivisie'],
+  USA_USL_CHAMPIONSHIP: ['美冠联', 'USL Championship'], MEXICO_LIGA_DE_EXPANSION_MX: ['墨甲', 'Liga de Expansion MX'],
+  JAPAN_J_LEAGUE: ['日职联', 'J1 League'], KOREA_K_LEAGUE_1: ['韩K联', 'K League 1'],
+  SAUDI_ARABIA_PRO_LEAGUE: ['沙特联', 'Saudi Pro League'], UEFA_CONFERENCE_LEAGUE: ['欧协联', 'Conference League'],
+  UEFA_EUROPA_LEAGUE: ['欧联', 'Europa League'], UEFA_CHAMPS_LEAGUE: ['欧冠', 'Champions League'],
+  UEFA_NATIONS_LEAGUE: ['欧国联', 'Nations League'], AFC_CHAMPS_LEAGUE: ['亚冠', 'AFC Champions League'],
+  CONCACAF_CHAMPIONS_LEAGUE: ['中北美冠', 'CONCACAF Champions League'],
 };
 
 function lgFromSport(sport) {
