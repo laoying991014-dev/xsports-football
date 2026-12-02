@@ -134,14 +134,27 @@ function makeResolver(teams, aliases) {
       alias.set(norm(name), aliases[lg][name]);
     }
   }
-  const normTeams = teams.map((t) => ({ id: t.id, n: norm(t.en || ''), cn: norm(t.cn || ''), ab: norm(t.ab || ''), full: norm(t.enFull || '') }));
-  return function resolve(apiName) {
+  const normTeams = teams.map((t) => ({ id: t.id, n: norm(t.en || ''), cn: norm(t.cn || ''), ab: norm(t.ab || ''), full: norm(t.enFull || ''), lgs: Array.isArray(t.lgs) ? t.lgs : [] }));
+  const lgPool = new Map();
+  const CROSS_LG = ['UCL', 'WORLDCUP', 'ASIA'];
+  const poolOf = (lg) => {
+    if (!lg || CROSS_LG.includes(lg)) return normTeams;
+    if (lgPool.has(lg)) return lgPool.get(lg);
+    const arr = normTeams.filter((t) => t.lgs.includes(lg));
+    lgPool.set(lg, arr);
+    return arr;
+  };
+  return function resolve(apiName, lg) {
     const n = norm(apiName);
     if (!n) return null;
-    if (alias.has(n)) return alias.get(n) || null;
-    // 完全同名 / 包含关系 / 词重合度高
+    if (alias.has(n)) {
+      const id = alias.get(n);
+      const t = byId.get(id);
+      if (!lg || !t || !Array.isArray(t.lgs) || !t.lgs.length || t.lgs.includes(lg)) return id || null;
+    }
+    // 完全同名 / 包含关系 / 词重合度高（只在同联赛球队里匹配，避免巴西国际被认成国际米兰）
     let best = null, bestScore = 0;
-    for (const t of normTeams) {
+    for (const t of poolOf(lg)) {
       if (!t.n) continue;
       let sc = 0;
       if (t.n === n) sc = 1;
@@ -329,8 +342,8 @@ async function syncFixtures(pool, opts) {
     for (const ev of body) {
       if (!ev || !ev.commence_time || !ev.home_team || !ev.away_team) { summary.dropped.push('缺字段:' + (ev && ev.id)); continue; }
       const odds = buildOdds(ev) || null; // 没有赔率也照样入库，前端显示「暂无赔率」
-      let hid = resolve(ev.home_team);
-      let aid = resolve(ev.away_team);
+      let hid = resolve(ev.home_team, item.lg);
+      let aid = resolve(ev.away_team, item.lg);
       if (!hid) { unmatched.push(ev.home_team); if (opts.allowNewTeams !== false) hid = await ensureTeam(pool, ev.home_team, item.lg, cache); }
       if (!aid) { unmatched.push(ev.away_team); if (opts.allowNewTeams !== false) aid = await ensureTeam(pool, ev.away_team, item.lg, cache); }
       if (!hid || !aid) { summary.skipped += 1; summary.dropped.push(ev.home_team + ' vs ' + ev.away_team); continue; }
