@@ -169,7 +169,9 @@ async function buildLeagues(matches, teams, labels) {
   if (labels && typeof labels === 'object') {
     for (const k of Object.keys(labels)) {
       const l = labels[k] || {};
-      map.set(k, { k, cn: l.cn || k, en: l.en || k, c: lgColor(k) });
+      const std = feed.lgLabel(k);
+      const cn = std.cn !== std.en ? std.cn : (l.cn || k);
+      map.set(k, { k, cn, en: l.en || std.en || k, c: lgColor(k) });
     }
   }
   const seen = new Set();

@@ -92,8 +92,12 @@ const EXTRA_CN = {
   'Manchester United': '曼联', 'Manchester City': '曼彻斯特城', 'Crystal Palace': '水晶宫',
 };
 
+const TEAM_CN_MORE = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'team-cn.json'), 'utf8')); } catch (e) { return {}; }
+})();
 const EXTRA_NORM = new Map();
 Object.keys(EXTRA_CN).forEach((k) => EXTRA_NORM.set(norm(k), EXTRA_CN[k]));
+Object.keys(TEAM_CN_MORE).forEach((k) => { if (!EXTRA_NORM.has(norm(k))) EXTRA_NORM.set(norm(k), TEAM_CN_MORE[k]); });
 
 const COLORS = [  ['#6CABDD', '#122A4A'], ['#EF0107', '#4A0A06'], ['#DA291C', '#3A0C08'],
   ['#00A650', '#053D1E'], ['#FDB913', '#3C2A05'], ['#8B1E3F', '#2A0A14'],
