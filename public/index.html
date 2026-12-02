@@ -2411,6 +2411,10 @@ function bootRoute(){
   var known = ['home','matches','live','stats','bet','me','login','register','detail','admin'];
   var name = known.indexOf(parts[0]) >= 0 ? parts[0] : 'home';
   state.route = {name: name, id: parts[1] || null};
+  if(name === 'stats'){
+    if(['table','scorers','defense'].indexOf(parts[1]) >= 0) state.statsTab = parts[1];
+    if(parts[2]) state.statsLg = parts[2];
+  }
   if(name === 'detail' && !matchById(state.route.id)) state.route = {name:'home', id:null};
   render();
 }
