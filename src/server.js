@@ -388,7 +388,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
   try {
     const [teams, matches, news, leagues, parlay] = await Promise.all([
       pool.query('select * from teams order by id'),
-      pool.query('select * from matches order by day, time'),
+      pool.query('select * from matches where hidden is not true order by day, time'),
       pool.query('select * from news order by id'),
       pool.query('select value from settings where key = $1', ['leagues']),
       pool.query('select value from settings where key = $1', ['parlay']),
@@ -792,7 +792,7 @@ app.get('/api/admin/stats', requireAdmin, async (req, res, next) => {
 
 app.get('/api/admin/matches', requireAdmin, async (req, res, next) => {
   try {
-    const { rows } = await pool.query('select * from matches order by lg, time');
+    const { rows } = await pool.query('select * from matches where hidden is not true order by lg, time');
     res.json(rows.map((m) => ({
       id: m.id, lg: m.lg, h: m.h, a: m.a, st: m.st, min: m.min || 0,
       sc: m.sc_h === null ? null : [m.sc_h, m.sc_a],
