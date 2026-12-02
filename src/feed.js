@@ -435,7 +435,7 @@ async function syncResults(pool, opts) {
   const key = (opts && opts.apiKey) || process.env.API_FOOTBALL_KEY || '';
   if (!key) return { ok: false, error: '未配置 API_FOOTBALL_KEY' };
   const nowMs = (opts && opts.now) || Date.now();
-  const { rows: all } = await pool.query("select id, lg, h, a, day, time, st from matches where st <> 'ft'");
+  const { rows: all } = await pool.query("select id, lg, h, a, day, time, st from matches where st <> 'ft' or sc_h is null or sc_a is null");
   const cand = [];
   for (const m of all) {
     const ms = kickoffMs(m.day, m.time);
@@ -488,7 +488,7 @@ async function syncResults(pool, opts) {
       }
       if (!best) continue;
       await pool.query(
-        "update matches set st='ft', sc_h=$1, sc_a=$2, min=90 where id=$3 and st <> 'ft'",
+        "update matches set st='ft', sc_h=$1, sc_a=$2, min=90 where id=$3 and (st <> 'ft' or sc_h is null or sc_a is null)",
         [Number(fx.goals.home), Number(fx.goals.away), best.id]
       );
       updated.push({ id: best.id, lg, home: fx.teams.home.name, away: fx.teams.away.name, score: `${fx.goals.home}:${fx.goals.away}` });

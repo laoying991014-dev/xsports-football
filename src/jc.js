@@ -215,7 +215,7 @@ async function syncJcResults(pool) {
     out.finished += 1;
     const r = await pool.query(
       `update matches set st = 'ft', sc_h = $2, sc_a = $3, ht_h = $5, ht_a = $6, min = 90
-       where (id = $1 or jc_mid = $4) and st <> 'ft'`,
+       where (id = $1 or jc_mid = $4) and (st <> 'ft' or sc_h is null or sc_a is null)`,
       ['jc' + m.matchId, m.homeScore, m.awayScore, String(m.matchId),
         m.homeHalfScore == null ? null : m.homeHalfScore,
         m.awayHalfScore == null ? null : m.awayHalfScore]);
