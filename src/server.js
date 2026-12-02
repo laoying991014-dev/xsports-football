@@ -1028,6 +1028,9 @@ async function runLogoBackfill(force) {
   try {
     const summary = await feed.syncTeamLogos(pool, { apiKey: key });
     if (summary && summary.ok) {
+      // 剩下的零星球队（升班马/国字号）用搜索接口慢慢补齐，每次最多 12 次请求，避免打爆免费额度
+      const fill = await feed.fillLogoBySearch(pool, { apiKey: key, limit: 12 });
+      summary.search = fill;
       await pool.query(
         "insert into settings(key,value) values('logos_last',$1) on conflict (key) do update set value = excluded.value",
         [summary]

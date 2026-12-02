@@ -458,10 +458,52 @@ async function syncTeamLogos(pool, opts) {
     }
     summary.leagues.push({ lg: item.lg, apiTeams: body.response.length, matched: n });
     summary.updated += n;
+    await sleep(7000); // 免费版每分钟 10 次
   }
   summary.missing = Array.from(new Set(summary.missing)).slice(0, 40);
   summary.time = new Date().toISOString();
   return summary;
 }
 
-module.exports = { syncFixtures, syncResults, syncTeamLogos, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* 兜底：对仍然没有队徽的球队逐个走 /teams?search=，免费版每分钟限 10 次，故严格串行 + 限流 */
+async function fillLogoBySearch(pool, opts) {
+  const key = (opts && opts.apiKey) || process.env.API_FOOTBALL_KEY || '';
+  if (!key) return { ok: false, error: '未配置比分服务 Key' };
+  const { rows } = await pool.query("select id, cn, en, logo from teams where logo is null or logo = '' order by id");
+  const limit = (opts && opts.limit) || 40;
+  const out = { ok: true, updated: 0, requests: 0, left: rows.length, failed: [] };
+  for (const t of rows.slice(0, limit)) {
+    const q = String(t.en || t.cn || '').split(' ').slice(0, 3).join(' ').trim();
+    if (!q) continue;
+    try {
+      const r = await fetch('https://v3.football.api-sports.io/teams?search=' + encodeURIComponent(q), {
+        headers: { 'x-apisports-key': key },
+      });
+      const j = await r.json();
+      out.requests += 1;
+      const list = Array.isArray(j.response) ? j.response : [];
+      let best = null, bs = 0;
+      for (const row of list) {
+        const tt = row.team || {};
+        if (!tt.logo) continue;
+        const sc = nameScore(tt.name, t.en || t.cn);
+        if (sc >= 0.5 && sc > bs) { bs = sc; best = tt; }
+      }
+      if (best) {
+        await pool.query('update teams set logo = $1 where id = $2', [best.logo, t.id]);
+        out.updated += 1;
+      } else {
+        out.failed.push(t.en || t.cn);
+      }
+    } catch (e) { out.failed.push(t.en + ':' + e.message); }
+    await sleep(7000);
+  }
+  out.left = Math.max(0, rows.length - limit);
+  out.time = new Date().toISOString();
+  return out;
+}
+
+module.exports = { syncFixtures, syncResults, syncTeamLogos, fillLogoBySearch, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
+
