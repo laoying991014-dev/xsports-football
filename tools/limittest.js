@@ -1,0 +1,30 @@
+const { Pool } = require('pg');
+const b = 'https://xsports-football.onrender.com';
+const phone = '0977770002';
+const pwd = 'test123456';
+const p = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+(async () => {
+  let r = await fetch(b + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: phone, password: pwd, nickname: '限额测试' }) });
+  const reg = await r.json();
+  console.log('register', r.status, reg.user && reg.user.uid);
+  const uid = reg.user.uid;
+  await p.query('update users set balance = 100000 where uid = $1', [uid]);
+  let ck = (r.headers.get('set-cookie') || '').split(';')[0];
+  r = await fetch(b + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: phone, password: pwd }) });
+  ck = (r.headers.get('set-cookie') || '').split(';')[0];
+  const bet = async (items, stake, label) => {
+    const res = await fetch(b + '/api/bets', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: ck }, body: JSON.stringify({ ticket: 'TEST' + Date.now() + Math.random().toString().slice(2, 6), items, stake }) });
+    const j = await res.json();
+    console.log(label, res.status, j.error || ('ok ret=' + j.ret));
+  };
+  await bet([{ mid: 'fx8e8a6ae9', mk: '1x2', pk: 'h', od: 1.4 }], 5000, '单关5000');
+  await bet([{ mid: 'fx8e8a6ae9', mk: '1x2', pk: 'h', od: 1.4 }, { mid: 'fxccd28cf6', mk: '1x2', pk: 'h', od: 1.39 }], 500, '串关500');
+  await bet([{ mid: 'fx8e8a6ae9', mk: '1x2', pk: 'h', od: 1.4 }], 10000, '单关10000');
+  await bet([{ mid: 'fx8e8a6ae9', mk: '1x2', pk: 'h', od: 1.4 }, { mid: 'fxccd28cf6', mk: '1x2', pk: 'h', od: 1.39 }], 1000, '串关1000');
+  await p.query('delete from ledger where uid = $1', [uid]);
+  await p.query('delete from bets where client = $1', [uid]);
+  await p.query('delete from follows where uid = $1', [uid]);
+  await p.query('delete from users where uid = $1', [uid]);
+  console.log('cleaned', uid);
+  await p.end();
+})().catch(async (e) => { console.error(e.message); await p.end(); process.exit(1); });
