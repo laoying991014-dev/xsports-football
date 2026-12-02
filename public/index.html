@@ -533,6 +533,7 @@ var state = {
   balance: 0,
   bets: [],
   ledger: [],
+  follows: [],
   user: { loggedIn: false, uid: '', username: '', name: '', level: '' },
   tick: 0,
   admin: 'overview',
@@ -544,7 +545,7 @@ var LSKEY = 'xsports_state_v2';
 function saveState(){
   try{
     localStorage.setItem(LSKEY, JSON.stringify({
-      lang: state.lang, slip: state.slip, stake: state.stake
+      lang: state.lang, slip: state.slip, stake: state.stake, follows: state.follows
     }));
   }catch(e){}
 }
@@ -556,6 +557,7 @@ function loadState(){
     if(o.lang) state.lang = o.lang;
     if(Array.isArray(o.slip)) state.slip = o.slip;
     if(typeof o.stake === 'number') state.stake = o.stake >= 1000 ? o.stake : 5000;
+    if(Array.isArray(o.follows)) state.follows = o.follows.filter(function(x){ return typeof x === 'string'; });
   }catch(e){}
 }
 
@@ -577,6 +579,7 @@ function syncAccount(){
         state.balance = d.user.balance;
         loadMyBets();
         loadMyLedger();
+        loadFollows();
       } else {
         state.user = { loggedIn:false, uid:'', username:'', name:'', level:'' };
         state.balance = 0;
@@ -609,7 +612,34 @@ function loadMyLedger(){
     .catch(function(){});
 }
 function reloadAccount(){
-  if(state.user && state.user.loggedIn){ loadMyBets(); loadMyLedger(); }
+  if(state.user && state.user.loggedIn){ loadMyBets(); loadMyLedger(); loadFollows(); }
+}
+/* 关注/收藏：本地即时生效，登录后与账号收藏合并同步 */
+function isFollowed(mid){ return state.follows.indexOf(mid) > -1; }
+function loadFollows(){
+  if(!state.user.loggedIn) return;
+  fetch('/api/my/follows', {credentials:'same-origin'}).then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(ids){
+      if(!Array.isArray(ids)) return;
+      state.follows = ids;
+      saveState(); render();
+    }).catch(function(){});
+}
+function toggleFollow(mid){
+  if(!matchById(mid)) return;
+  var on = !isFollowed(mid);
+  state.follows = on ? [mid].concat(state.follows) : state.follows.filter(function(x){ return x !== mid; });
+  saveState(); render();
+  toast(on ? L('已收藏本场比赛','Match saved to following') : L('已取消收藏','Removed from following'));
+  if(state.user.loggedIn){
+    fetch('/api/my/follows', {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({mid: mid, on: on})
+    }).then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){ if(d && Array.isArray(d.follows)){ state.follows = d.follows; saveState(); render(); } })
+      .catch(function(){ toast(L('收藏已保存在本机，稍后会自动同步','Saved locally, will sync later')); });
+  }
 }
 /* 结算后会改状态：登录状态下每 45 秒静默刷新一次注单与余额 */
 setInterval(function(){
@@ -1133,13 +1163,22 @@ function renderHome(){
   });
   html += '</div></section>';
 
-  /* 关注球队 */
+  /* 关注比赛 */
+  var favs = state.follows.map(function(id){ return matchById(id); }).filter(Boolean);
   html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('我的关注','Following')+'</h2>'+
-    '<span class="cnt">4</span></div><div class="chips">';
-  ['MCI','ARS','RMA','INT','PSG'].forEach(function(t){
-    html += '<button class="chip" data-act="follow" data-t="'+t+'">'+crest(t,20)+' '+tname(t)+'</button>';
-  });
-  html += '</div></section>';
+    '<span class="cnt">'+favs.length+'</span></div>';
+  if(!favs.length){
+    html += '<div class="notice">'+L('还没有收藏的比赛。打开任意一场比赛，点右上角星标即可收藏，登录后会同步到账号。',
+      'No saved matches yet. Tap the star at the top right of any match to save it; sign in to sync it to your account.')+'</div>';
+  } else {
+    html += '<div class="chips">';
+    favs.slice(0,6).forEach(function(m){
+      html += '<button class="chip" data-act="detail" data-id="'+m.id+'">'+crest(m.h,18)+' '+tname(m.h)+' '+L('对','vs')+' '+tname(m.a)+
+        ' · '+m.time+'</button>';
+    });
+    html += '</div>';
+  }
+  html += '</section>';
 
   /* 页脚说明 */
   html += '<footer style="margin-top:26px;padding:14px 0 6px;border-top:1px solid var(--line);font-size:11px;color:var(--t3);line-height:1.8">'+
@@ -1298,7 +1337,7 @@ function renderDetail(){
   html += '<div class="dbar">'+
     '<button class="back" data-act="go" data-to="matches"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="2" stroke-linecap="round"><path d="M14 5l-7 7 7 7"/></svg></button>'+
     '<span class="ti">'+lgName(m.lg)+' · '+tname(m.h)+' '+L('对','vs')+' '+tname(m.a)+'</span>'+
-    '<span class="sp"><button class="icon-btn" data-act="notice"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg></button></span>'+
+    '<span class="sp"><button class="icon-btn'+(isFollowed(m.id)?' fav-on':'')+'" data-act="followMatch" data-id="'+m.id+'" title="'+(isFollowed(m.id)?L('已收藏','Saved'):L('收藏比赛','Save match'))+'"><svg width="16" height="16" viewBox="0 0 24 24" fill="'+(isFollowed(m.id)?'#FFC53D':'none')+'" stroke="'+(isFollowed(m.id)?'#FFC53D':'#9AA9BC')+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg></button></span>'+
     '</div>';
 
   /* 记分牌 */
@@ -2161,6 +2200,10 @@ document.addEventListener('click', function(e){
     return;
   }
   if(act === 'filter'){ state.filter = el.getAttribute('data-f'); render(); return; }
+  if(act === 'followMatch'){
+    e.stopPropagation();
+    toggleFollow(el.getAttribute('data-id')); return;
+  }
   if(act === 'detail'){
     e.stopPropagation();
     go('detail', el.getAttribute('data-id')); return;
@@ -2240,7 +2283,7 @@ document.addEventListener('click', function(e){
           level: x.d.user.status === 'banned' ? L('已封禁','Banned') : L('正式会员','Member')
         };
         state.balance = x.d.user.balance;
-        loadMyBets(); loadMyLedger();
+        loadMyBets(); loadMyLedger(); loadFollows();
         state.slip = state.slip; saveState();
         go('me');
         toast(isReg ? L('注册成功，请充值积分后再投注','Registered — top up points to start betting')

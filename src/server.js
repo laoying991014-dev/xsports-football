@@ -749,6 +749,31 @@ app.get('/api/my/bets', requirePlayer, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+app.get('/api/my/follows', requirePlayer, async (req, res, next) => {
+  try {
+    const { rows } = await pool.query('select mid from follows where uid = $1 order by created_at desc', [req.player.uid]);
+    res.json(rows.map((r) => r.mid));
+  } catch (e) { next(e); }
+});
+
+app.post('/api/my/follows', requirePlayer, async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const mid = String(body.mid || '');
+    const on = !!body.on;
+    if (!mid) return res.status(400).json({ error: '缺少比赛编号' });
+    if (on) {
+      await pool.query(
+        `insert into follows(uid, mid) select $1, $2 where exists(select 1 from matches where id = $2)
+         on conflict (uid, mid) do nothing`, [req.player.uid, mid]);
+    } else {
+      await pool.query('delete from follows where uid = $1 and mid = $2', [req.player.uid, mid]);
+    }
+    const { rows } = await pool.query('select mid from follows where uid = $1 order by created_at desc', [req.player.uid]);
+    res.json({ ok: true, follows: rows.map((r) => r.mid) });
+  } catch (e) { next(e); }
+});
+
 app.get('/api/my/ledger', requirePlayer, async (req, res, next) => {
   try {
     const { rows } = await pool.query('select id, kind, amount, balance, ref, remark, created_at from ledger where uid = $1 order by id desc limit 80', [req.player.uid]);

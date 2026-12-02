@@ -84,5 +84,13 @@ create table if not exists ledger (
 create index if not exists ledger_created_idx on ledger (created_at desc);
 create index if not exists ledger_uid_idx on ledger (uid, created_at desc);
 
+-- 关注/收藏比赛
+create table if not exists follows (
+  uid text not null,
+  mid text not null,
+  created_at timestamptz default now(),
+  primary key (uid, mid)
+);
+
 create index if not exists bets_created_idx on bets (created_at desc);
 create index if not exists matches_lg_idx on matches (lg);

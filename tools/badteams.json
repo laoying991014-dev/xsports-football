@@ -1,0 +1,467 @@
+[
+ {
+  "id": "T56EE1",
+  "cn": "Sao Paulo",
+  "en": "Sao Paulo"
+ },
+ {
+  "id": "T078A4",
+  "cn": "Vasco da Gama",
+  "en": "Vasco da Gama"
+ },
+ {
+  "id": "TFB4BC",
+  "cn": "Vitoria",
+  "en": "Vitoria"
+ },
+ {
+  "id": "TB77B6",
+  "cn": "Grêmio",
+  "en": "Grêmio"
+ },
+ {
+  "id": "T41E20",
+  "cn": "Mirassol",
+  "en": "Mirassol"
+ },
+ {
+  "id": "TFA778",
+  "cn": "Cruzeiro",
+  "en": "Cruzeiro"
+ },
+ {
+  "id": "T30466",
+  "cn": "Palmeiras",
+  "en": "Palmeiras"
+ },
+ {
+  "id": "T4EFC3",
+  "cn": "Coritiba",
+  "en": "Coritiba"
+ },
+ {
+  "id": "TD79B7",
+  "cn": "Remo",
+  "en": "Remo"
+ },
+ {
+  "id": "T9AACC",
+  "cn": "Corinthians",
+  "en": "Corinthians"
+ },
+ {
+  "id": "T42F20",
+  "cn": "Flamengo",
+  "en": "Flamengo"
+ },
+ {
+  "id": "T458AB",
+  "cn": "Chapecoense",
+  "en": "Chapecoense"
+ },
+ {
+  "id": "T3DF94",
+  "cn": "Bragantino-SP",
+  "en": "Bragantino-SP"
+ },
+ {
+  "id": "T7EF33",
+  "cn": "Fluminense",
+  "en": "Fluminense"
+ },
+ {
+  "id": "TCDB56",
+  "cn": "Santos",
+  "en": "Santos"
+ },
+ {
+  "id": "TD9E31",
+  "cn": "Botafogo",
+  "en": "Botafogo"
+ },
+ {
+  "id": "T2DB8E",
+  "cn": "Bahia",
+  "en": "Bahia"
+ },
+ {
+  "id": "TDF129",
+  "cn": "Rheindorf Altach",
+  "en": "Rheindorf Altach"
+ },
+ {
+  "id": "T8B8DA",
+  "cn": "RB Salzburg",
+  "en": "RB Salzburg"
+ },
+ {
+  "id": "TD60B1",
+  "cn": "Western Sydney Wanderers",
+  "en": "Western Sydney Wanderers"
+ },
+ {
+  "id": "TF26E4",
+  "cn": "Perth Glory",
+  "en": "Perth Glory"
+ },
+ {
+  "id": "T4E958",
+  "cn": "AGF Aarhus",
+  "en": "AGF Aarhus"
+ },
+ {
+  "id": "T267AC",
+  "cn": "Randers FC",
+  "en": "Randers FC"
+ },
+ {
+  "id": "T24242",
+  "cn": "Hartberg",
+  "en": "Hartberg"
+ },
+ {
+  "id": "TDB71A",
+  "cn": "Grazer AK",
+  "en": "Grazer AK"
+ },
+ {
+  "id": "T757C0",
+  "cn": "Rapid Wien",
+  "en": "Rapid Wien"
+ },
+ {
+  "id": "TCD0BD",
+  "cn": "LASK",
+  "en": "LASK"
+ },
+ {
+  "id": "T8BAF2",
+  "cn": "Palestino",
+  "en": "Palestino"
+ },
+ {
+  "id": "T394F2",
+  "cn": "Huachipato",
+  "en": "Huachipato"
+ },
+ {
+  "id": "TEB47C",
+  "cn": "La Serena",
+  "en": "La Serena"
+ },
+ {
+  "id": "T96082",
+  "cn": "Audax Italiano",
+  "en": "Audax Italiano"
+ },
+ {
+  "id": "T5060D",
+  "cn": "Deportes Limache",
+  "en": "Deportes Limache"
+ },
+ {
+  "id": "T37153",
+  "cn": "Deportes Concepción",
+  "en": "Deportes Concepción"
+ },
+ {
+  "id": "T31F31",
+  "cn": "River Plate",
+  "en": "River Plate"
+ },
+ {
+  "id": "TB11C7",
+  "cn": "Independiente",
+  "en": "Independiente"
+ },
+ {
+  "id": "T51813",
+  "cn": "Rosario Central",
+  "en": "Rosario Central"
+ },
+ {
+  "id": "TE30C7",
+  "cn": "Boca Juniors",
+  "en": "Boca Juniors"
+ },
+ {
+  "id": "T1CDAC",
+  "cn": "Wellington Phoenix FC",
+  "en": "Wellington Phoenix FC"
+ },
+ {
+  "id": "TB9C00",
+  "cn": "Adelaide United",
+  "en": "Adelaide United"
+ },
+ {
+  "id": "T5C0B3",
+  "cn": "Sydney FC",
+  "en": "Sydney FC"
+ },
+ {
+  "id": "T6B523",
+  "cn": "Melbourne Victory",
+  "en": "Melbourne Victory"
+ },
+ {
+  "id": "T95FBB",
+  "cn": "FC Nordsjaelland",
+  "en": "FC Nordsjaelland"
+ },
+ {
+  "id": "TE0DFE",
+  "cn": "Lyngby",
+  "en": "Lyngby"
+ },
+ {
+  "id": "TAA4F2",
+  "cn": "FC Midtjylland",
+  "en": "FC Midtjylland"
+ },
+ {
+  "id": "T748A2",
+  "cn": "Silkeborg IF",
+  "en": "Silkeborg IF"
+ },
+ {
+  "id": "TA6D9E",
+  "cn": "Ried",
+  "en": "Ried"
+ },
+ {
+  "id": "T20916",
+  "cn": "WSG Tirol",
+  "en": "WSG Tirol"
+ },
+ {
+  "id": "T8C566",
+  "cn": "Wolfsberger AC",
+  "en": "Wolfsberger AC"
+ },
+ {
+  "id": "TACFC8",
+  "cn": "Universidad de Concepción",
+  "en": "Universidad de Concepción"
+ },
+ {
+  "id": "T41975",
+  "cn": "Universidad Católica (CHI)",
+  "en": "Universidad Católica (CHI)"
+ },
+ {
+  "id": "TDC5F9",
+  "cn": "Brondby IF",
+  "en": "Brondby IF"
+ },
+ {
+  "id": "T0D3E5",
+  "cn": "OB Odense BK",
+  "en": "OB Odense BK"
+ },
+ {
+  "id": "T05968",
+  "cn": "Sturm Graz",
+  "en": "Sturm Graz"
+ },
+ {
+  "id": "T69B75",
+  "cn": "AC Horsens",
+  "en": "AC Horsens"
+ },
+ {
+  "id": "T587A8",
+  "cn": "FC Copenhagen",
+  "en": "FC Copenhagen"
+ },
+ {
+  "id": "T2520F",
+  "cn": "Universidad de Chile",
+  "en": "Universidad de Chile"
+ },
+ {
+  "id": "TF8075",
+  "cn": "Union La Calera",
+  "en": "Union La Calera"
+ },
+ {
+  "id": "T1EFE7",
+  "cn": "Cobresal",
+  "en": "Cobresal"
+ },
+ {
+  "id": "TAC62A",
+  "cn": "Colo Colo",
+  "en": "Colo Colo"
+ },
+ {
+  "id": "T68629",
+  "cn": "O'Higgins",
+  "en": "O'Higgins"
+ },
+ {
+  "id": "TF0589",
+  "cn": "Coquimbo Unido",
+  "en": "Coquimbo Unido"
+ },
+ {
+  "id": "T51865",
+  "cn": "Viborg FF",
+  "en": "Viborg FF"
+ },
+ {
+  "id": "T34A7A",
+  "cn": "SonderjyskE",
+  "en": "SonderjyskE"
+ },
+ {
+  "id": "TD734C",
+  "cn": "Viking FK",
+  "en": "Viking FK"
+ },
+ {
+  "id": "TE3920",
+  "cn": "Feyenoord",
+  "en": "Feyenoord"
+ },
+ {
+  "id": "T83C37",
+  "cn": "Sabah FK",
+  "en": "Sabah FK"
+ },
+ {
+  "id": "T2337A",
+  "cn": "AEK Athens",
+  "en": "AEK Athens"
+ },
+ {
+  "id": "T8BDF6",
+  "cn": "Galatasaray",
+  "en": "Galatasaray"
+ },
+ {
+  "id": "T14366",
+  "cn": "Sporting Lisbon",
+  "en": "Sporting Lisbon"
+ },
+ {
+  "id": "TE4A80",
+  "cn": "Slavia Praha",
+  "en": "Slavia Praha"
+ },
+ {
+  "id": "T944C7",
+  "cn": "Club Brugge",
+  "en": "Club Brugge"
+ },
+ {
+  "id": "T812CD",
+  "cn": "ŠK Slovan Bratislava",
+  "en": "ŠK Slovan Bratislava"
+ },
+ {
+  "id": "TCC961",
+  "cn": "Shakhtar Donetsk",
+  "en": "Shakhtar Donetsk"
+ },
+ {
+  "id": "T8A422",
+  "cn": "PSV Eindhoven",
+  "en": "PSV Eindhoven"
+ },
+ {
+  "id": "T246A1",
+  "cn": "Bodø/Glimt",
+  "en": "Bodø/Glimt"
+ },
+ {
+  "id": "T990F6",
+  "cn": "Porto",
+  "en": "Porto"
+ },
+ {
+  "id": "TB779F",
+  "cn": "Fenerbahce",
+  "en": "Fenerbahce"
+ },
+ {
+  "id": "T36ABD",
+  "cn": "Genk",
+  "en": "Genk"
+ },
+ {
+  "id": "T73A09",
+  "cn": "Leuven",
+  "en": "Leuven"
+ },
+ {
+  "id": "TE5A05",
+  "cn": "KV Kortrijk",
+  "en": "KV Kortrijk"
+ },
+ {
+  "id": "T6E050",
+  "cn": "Lommel SK",
+  "en": "Lommel SK"
+ },
+ {
+  "id": "TA2B77",
+  "cn": "Paris FC",
+  "en": "Paris FC"
+ },
+ {
+  "id": "TB99E7",
+  "cn": "RAAL La Louvière",
+  "en": "RAAL La Louvière"
+ },
+ {
+  "id": "TD7A62",
+  "cn": "Royal Antwerp",
+  "en": "Royal Antwerp"
+ },
+ {
+  "id": "T7E344",
+  "cn": "SK Beveren",
+  "en": "SK Beveren"
+ },
+ {
+  "id": "T34BE4",
+  "cn": "SV Zulte-Waregem",
+  "en": "SV Zulte-Waregem"
+ },
+ {
+  "id": "T09770",
+  "cn": "Standard Liege",
+  "en": "Standard Liege"
+ },
+ {
+  "id": "TB0F66",
+  "cn": "Anderlecht",
+  "en": "Anderlecht"
+ },
+ {
+  "id": "TA5606",
+  "cn": "Charleroi",
+  "en": "Charleroi"
+ },
+ {
+  "id": "TEEE8F",
+  "cn": "Westerlo",
+  "en": "Westerlo"
+ },
+ {
+  "id": "T4F36E",
+  "cn": "KV Mechelen",
+  "en": "KV Mechelen"
+ },
+ {
+  "id": "TA595C",
+  "cn": "Union Saint-Gilloise",
+  "en": "Union Saint-Gilloise"
+ },
+ {
+  "id": "TFAC2A",
+  "cn": "Sint Truiden",
+  "en": "Sint Truiden"
+ }
+]

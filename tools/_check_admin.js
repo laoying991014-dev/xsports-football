@@ -112,8 +112,8 @@ function matchesView(){
     return '<tr data-id="' + esc(m.id) + '">' +
       '<td class="muted">' + esc(m.id) + '</td>' +
       '<td><select data-f="lg" style="width:96px">' + LEAGUES.map(function(l){ return opt(l[0], l[1], m.lg); }).join('') + '</select></td>' +
-      '<td>' + esc(teamCn(m.h)) + ' <span class="muted" style="font-size:11px">vs</span> ' + esc(teamCn(m.a)) +
-        '<div class="muted" style="font-size:11px;line-height:1.5">' + esc(m.h + ' vs ' + m.a) + (m.venue ? ' · ' + esc(m.venue) : '') + '</div></td>' +
+      '<td style="white-space:normal;min-width:180px;max-width:230px"><div style="font-size:12.5px;line-height:1.7">' + esc(teamCn(m.h)) + '<div class="muted" style="font-size:11px;line-height:1.7">vs ' + esc(teamCn(m.a)) + '</div></div>' +
+        '<div class="muted" style="font-size:10.5px;line-height:1.6;margin-top:2px">' + esc(m.h + ' vs ' + m.a) + '</div></td>' +
       '<td><select data-f="st" style="width:90px">' + opt('up','未开始',m.st) + opt('live','进行中',m.st) + opt('ft','已结束',m.st) + '</select></td>' +
       '<td><input data-f="sc" class="odds-input" style="width:62px" value="' + (m.sc ? m.sc[0] + ':' + m.sc[1] : '') + '" placeholder="0:0"></td>' +
       '<td><input data-f="min" class="odds-input" style="width:48px" value="' + (m.min || 0) + '"></td>' +
@@ -129,6 +129,10 @@ function matchesView(){
       '<button class="btn btn-p" id="addMatch">＋ 新增比赛</button>' +
       '<button class="btn btn-o" id="parlayBtn">串关赔率</button>' +
       '<button class="btn btn-o" id="settleBtn">一键结算</button>' +
+      '<button class="btn btn-o" id="syncBtn">同步真实赛事</button>' +
+      '<button class="btn btn-o" id="jcBtn">竞彩同步</button>' +
+      '<button class="btn btn-o" id="jcResBtn">竞彩赛果</button>' +
+      '<button class="btn btn-o" id="resultsBtn">结算同步</button>' +
       '<span class="hint">主胜 / 平 / 客胜 赔率可直接在表格里改，改完点保存；比分按「主:客」填写，状态改为「已结束」并保存后，中奖注会自动派奖到账</span></div>' +
     '<div class="card"><div class="card-hd"><b>赛事列表</b><div class="sp"></div>' +
     '<span class="muted" style="font-size:11.5px">共 ' + state.matches.length + ' 场</span></div>' +
@@ -586,6 +590,64 @@ function bind(){
   if(addBtn) addBtn.onclick = openAddModal;
   var parlayBtn = document.getElementById('parlayBtn');
   if(parlayBtn) parlayBtn.onclick = openParlayModal;
+  var resultsBtn = document.getElementById('resultsBtn');
+  if(resultsBtn) resultsBtn.onclick = function(){
+    resultsBtn.textContent = '结算中…';
+    api('/api/admin/results', {method:'POST', body: JSON.stringify({})})
+      .then(function(s){
+        resultsBtn.textContent = '结算同步';
+        if(!s.ok){ alert('结算同步失败：' + (s.error || '未知错误')); return; }
+        var lines = (s.updated || []).map(function(x){ return x.home + ' ' + x.score + ' ' + x.away; });
+        var settle = s.settle || {};
+        alert('比分回写 ' + (s.updated ? s.updated.length : 0) + ' 场' +
+          (lines.length ? '\n' + lines.join('\n') : '') +
+          '\n自动结算：中奖 ' + (settle.won || 0) + ' 张，未中 ' + (settle.lost || 0) + ' 张，派奖 ' + (settle.paid || 0) + ' 积分' +
+          (s.note ? '\n' + s.note : ''));
+        loadMatches().then(function(){ loadStats(); });
+      })
+      .catch(function(err){ resultsBtn.textContent = '结算同步'; alert(err.message); });
+  };
+  var syncBtn = document.getElementById('syncBtn');
+  if(syncBtn) syncBtn.onclick = function(){
+    syncBtn.textContent = '同步中…';
+    api('/api/admin/sync', {method:'POST', body: JSON.stringify({})})
+      .then(function(s){
+        syncBtn.textContent = '同步真实赛事';
+        if(!s.ok){ alert('同步失败：' + (s.error || '未知错误')); return; }
+        var lines = (s.sports || []).map(function(x){ return x.lg + '：' + (x.error ? ('失败 ' + x.error) : (x.count + ' 场')); });
+        alert('同步完成（' + new Date(s.time).toLocaleString() + '）\n' + lines.join('\n') +
+          '\n额度剩余：' + (s.remaining == null ? '未知' : s.remaining) +
+          (s.unmatched && s.unmatched.length ? '\n未识别队名（已自动建队）：' + s.unmatched.slice(0, 10).join('、') : ''));
+        loadMatches().then(function(){ loadStats(); });
+      })
+      .catch(function(err){ syncBtn.textContent = '同步真实赛事'; alert(err.message); });
+  };
+  var jcBtn = document.getElementById('jcBtn');
+  if(jcBtn) jcBtn.onclick = function(){
+    jcBtn.textContent = '竞彩同步中…';
+    api('/api/admin/jc', {method:'POST', body: JSON.stringify({})})
+      .then(function(s){
+        jcBtn.textContent = '竞彩同步';
+        if(!s.ok){ alert('竞彩同步失败：' + (s.error || '未知错误')); return; }
+        alert('竞彩同步完成：' + (s.day || '') + '\n在售 ' + s.events + ' 场，新增 ' + s.upserted + ' 场，合并已有 ' + s.merged + ' 场，全玩法 ' + s.oddsFull + ' 场' + ((s.errors && s.errors.length) ? ('\n异常：' + s.errors.slice(0,3).join('；')) : ''));
+        loadMatches(); loadStats();
+      })
+      .catch(function(err){ jcBtn.textContent = '竞彩同步'; alert(err.message); });
+  };
+  var jcResBtn = document.getElementById('jcResBtn');
+  if(jcResBtn) jcResBtn.onclick = function(){
+    jcResBtn.textContent = '赛果同步中…';
+    api('/api/admin/jcresults', {method:'POST', body: JSON.stringify({})})
+      .then(function(s){
+        jcResBtn.textContent = '竞彩赛果';
+        if(!s.ok){ alert('竞彩赛果同步失败：' + (s.error || '未知错误')); return; }
+        var st = s.settle || {};
+        alert('竞彩赛果同步：检查 ' + s.checked + ' 场，已完赛 ' + s.finished + ' 场，回写比分 ' + s.updated + ' 场' +
+          (st.checked != null ? ('\n结算：检查 ' + st.checked + ' 单，中奖 ' + st.won + ' 单，未中 ' + st.lost + ' 单' + (st.waiting ? '，待定 ' + st.waiting + ' 单' : '')) : ''));
+        loadMatches(); loadBets(); loadStats();
+      })
+      .catch(function(err){ jcResBtn.textContent = '竞彩赛果'; alert(err.message); });
+  };
   var settleBtn = document.getElementById('settleBtn');
   if(settleBtn) settleBtn.onclick = function(){
     if(!confirm('按已结束赛事的比分，把当前所有待结算注单结算一遍？中奖注会自动派奖到账。')) return;

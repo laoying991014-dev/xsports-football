@@ -1,0 +1,10 @@
+const fs=require('fs');
+let h=fs.readFileSync('public/index.html','utf8');
+h=h.split("L('已封彩 · 开赛前10分钟停止下注','Closed · betting stops 10 min before kick-off')").join("L('本场已封彩 · 开赛前10分钟停止下注','This match is closed · betting stops 10 min before kick-off')");
+h=h.split("L('已封彩 · 开赛前10分钟停止下注','Closed · betting stops 10 minutes before kick-off')").join("L('本场已封彩 · 开赛前10分钟停止下注','This match is closed · betting stops 10 minutes before kick-off')");
+h=h.split("L('该场已封彩，开赛前10分钟停止下注','Betting closed 10 minutes before kick-off')").join("L('本场已封彩，开赛前10分钟停止下注','This match is closed 10 minutes before kick-off')");
+fs.writeFileSync('public/index.html',h);
+let s=fs.readFileSync('src/server.js','utf8');
+s=s.split("'该赛事已封彩（开赛前10分钟停止下注）'").join("'本场比赛已封彩（开赛前10分钟停止下注）'");
+fs.writeFileSync('src/server.js',s);
+console.log('done');

@@ -1,0 +1,6 @@
+const fs=require('fs');
+let s=fs.readFileSync('src/feed.js','utf8');
+s=s.replace("  UEFA_EURO_QUALIFIERS: ['欧洲杯预选', 'Euro Qualifiers'], FIFA_CLUB_WORLD_CUP: ['世俱杯', 'Club World Cup'],",
+"  UEFA_EURO_QUALIFIERS: ['欧洲杯预选', 'Euro Qualifiers'], FIFA_CLUB_WORLD_CUP: ['世俱杯', 'Club World Cup'],\n  ARGENTINA_PRIMERA_DIVISION: ['阿甲', 'Primera Division'], AUSTRALIA_ALEAGUE: ['澳超', 'A-League'],\n  ENGLAND_CHAMPIONSHIP: ['英冠', 'Championship'], ENGLAND_LEAGUE_ONE: ['英甲', 'League One'],\n  ENGLAND_LEAGUE_TWO: ['英乙', 'League Two'], SPAIN_SEGUNDA_DIVISION: ['西乙', 'Segunda Division'],\n  ITALY_SERIE_B: ['意乙', 'Serie B'], GERMANY_2_BUNDESLIGA: ['德乙', '2. Bundesliga'],\n  FRANCE_LIGUE_2: ['法乙', 'Ligue 2'], NETHERLANDS_EREDIVISIE: ['荷甲', 'Eredivisie'],\n  USA_USL_CHAMPIONSHIP: ['美冠联', 'USL Championship'], MEXICO_LIGA_DE_EXPANSION_MX: ['墨甲', 'Liga de Expansion MX'],\n  JAPAN_J_LEAGUE: ['日职联', 'J1 League'], KOREA_K_LEAGUE_1: ['韩K联', 'K League 1'],\n  SAUDI_ARABIA_PRO_LEAGUE: ['沙特联', 'Saudi Pro League'], UEFA_CONFERENCE_LEAGUE: ['欧协联', 'Conference League'],\n  UEFA_EUROPA_LEAGUE: ['欧联', 'Europa League'], UEFA_CHAMPS_LEAGUE: ['欧冠', 'Champions League'],\n  UEFA_NATIONS_LEAGUE: ['欧国联', 'Nations League'], AFC_CHAMPS_LEAGUE: ['亚冠', 'AFC Champions League'],\n  CONCACAF_CHAMPIONS_LEAGUE: ['中北美冠', 'CONCACAF Champions League'],");
+fs.writeFileSync('src/feed.js',s);
+console.log('ok');
