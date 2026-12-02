@@ -399,12 +399,15 @@ async function syncResults(pool, opts) {
 const LOGO_LEAGUES = [
   { id: 39, lg: 'EPL' }, { id: 140, lg: 'LALIGA' }, { id: 135, lg: 'SERIEA' },
   { id: 78, lg: 'BUNDES' }, { id: 61, lg: 'LIGUE1' }, { id: 2, lg: 'UCL' }, { id: 17, lg: 'ASIA' },
+  // 次级联赛：补上本赛季升班马（英冠/西乙/意乙/德乙/法乙）的队徽
+  { id: 40, lg: 'EPL' }, { id: 141, lg: 'LALIGA' }, { id: 136, lg: 'SERIEA' },
+  { id: 79, lg: 'BUNDES' }, { id: 62, lg: 'LIGUE1' },
 ];
 
 async function syncTeamLogos(pool, opts) {
   const key = (opts && opts.apiKey) || process.env.API_FOOTBALL_KEY || '';
   if (!key) return { ok: false, error: '未配置比分服务 Key' };
-  const season = (opts && opts.season) || 2026;
+  const season = (opts && opts.season) || 2024; // 免费额度只开放 2022-2024 赛季，队徽与赛季无关
   const { rows: teams } = await pool.query('select id, cn, en, ab, lgs, logo from teams');
   const byLg = new Map();
   for (const t of teams) for (const l of (t.lgs || [])) {
