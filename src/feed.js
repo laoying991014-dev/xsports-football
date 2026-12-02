@@ -272,6 +272,7 @@ async function syncFixtures(pool, opts) {
       if (!hid) { unmatched.push(ev.home_team); if (opts.allowNewTeams !== false) hid = await ensureTeam(pool, ev.home_team, item.lg, cache); }
       if (!aid) { unmatched.push(ev.away_team); if (opts.allowNewTeams !== false) aid = await ensureTeam(pool, ev.away_team, item.lg, cache); }
       if (!hid || !aid) { summary.skipped += 1; continue; }
+      if (hid === aid) { summary.skipped += 1; continue; } // 主客被错误映射成同一支球队时直接跳过
       const k = kickoffLocal(ev.commence_time);
       const id = 'fx' + crypto.createHash('sha1').update(`${item.lg}|${ev.commence_time}|${ev.home_team}|${ev.away_team}`).digest('hex').slice(0, 8);
       const st = statusOf(k.ms, nowMs);
