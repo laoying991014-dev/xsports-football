@@ -190,7 +190,8 @@ function buildOdds(event) {
 async function ensureTeam(pool, apiName, lg, cache) {
   if (cache.has(apiName)) return cache.get(apiName);
   const id = 'T' + crypto.createHash('sha1').update(apiName).digest('hex').slice(0, 5).toUpperCase();
-  const ab = (norm(apiName).split(' ').map((w) => w[0]).join('').slice(0, 3) || 'T').toUpperCase();
+  const words = norm(apiName).split(' ').filter((w) => w && !/^\d+$/.test(w));
+  const ab = ((words.sort((a, b) => b.length - a.length)[0] || 'T').slice(0, 3) || 'T').toUpperCase();
   const c = COLORS[Math.abs(crypto.createHash('md5').update(apiName).digest().readInt32LE(0)) % COLORS.length];
   const cn = EXTRA_CN[apiName] || EXTRA_NORM.get(norm(apiName)) || apiName;
   await pool.query(
