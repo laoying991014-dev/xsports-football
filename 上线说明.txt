@@ -124,8 +124,17 @@
 5. 后台也能手动同步：赛事管理页工具栏「同步真实赛事」按钮，点完弹出每个联赛抓到多少场、剩余额度多少
 6. 队名匹配：内置 116 条中英别名（Manchester City → 曼彻斯特城 等）；万一遇到字典里没有的球队，会自动建一支新队挂在对应联赛下，保证一场不落
 7. 额度计算：每个联赛每次消耗 3 个额度（h2h / spreads / totals 三个市场）；5 大联赛一次 = 15 额度，一天 1 次 ≈ 450 额度/月，正好控制在免费额度内，不建议把欧冠和世界杯全开（会超）
-8. 注意：真实赛事的比分不会自动回写（免费额度不含比分接口）。比赛打完后，仍需在后台把状态改成「已结束」并填比分，才会触发自动结算、中奖派奖
+8. 比分与结算：已接入 api-football（API-SPORTS）免费额度做自动比分回写，见三-13；比赛打完后不用人工填比分
 9. 前端表现：真实赛事直接出现在比赛列表，按日期显示「今天 / 明天 / 12月5日 周六」；比赛开始后状态变为「进行中」
+
+三-13、比赛结束自动回写比分 + 自动结算派奖（2026-12-02 新增）
+1. 数据来源：API-SPORTS（api-football）免费额度，100 次/天；账号 laoying991014@gmail.com（Google 登录），控制台 dashboard.api-football.com
+2. 触发方式：任何人打开页面时检查，距上次检查超过 45 分钟、且有「开球 95 分钟 ~ 8 小时」之间还没结算的赛事，就去查当天比分（一次最多 2 个请求，完全在 100 次/天内）
+3. 回写规则：只认已结束（FT / AET / PEN）的场次，按「联赛 + 开球时间 ±20 分钟 + 主客队名匹配」定位到我们库里的比赛，写入 st=已结束 和真实比分；同联赛同时段只有一场时自动认
+4. 自动派奖：比分写入后立刻跑结算，把所有「待结算」注单按 1x2 / 让球 / 大小球 / 总进球 / 比分 / 半全场规则判赢输，中奖的自动加积分并写流水，串关按小局合计与串关加成算返还
+5. 后台也能手动补跑：赛事管理页「结算同步」按钮，弹窗显示回写了几场、中奖几张、派奖多少积分
+6. 前端表现：比赛结束后列表状态变「已结束」并显示比分；「我的 → 中奖记录」里立刻出现中奖注单，投注记录状态从「待结算」变「已中奖 / 未中奖」
+7. 说明：比分 Key 存在数据库 settings(key=api_football_key) 里，服务端优先读环境变量 API_FOOTBALL_KEY、没有再读数据库，所以换 Key 只要改库里一行，不用重新部署
 
 四、日常维护
 - 改后台密码：Render 控制台 → 该服务 → Environment → ADMIN_PASSWORD 修改后重新部署
@@ -137,3 +146,5 @@ Supabase 数据库密码：Xsp2026!Fb#Nb9q
 数据库连接串：postgresql://postgres.vxknvyeqhpakvjjdbjwj:Xsp2026!Fb%23Nb9q@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres
 The Odds API 账号：laoying991014@gmail.com　密码：Xsports2026!（免费 500 credits/月，登录 dash.the-odds-api.com 可看用量）
 The Odds API Key：已配置在 Render 环境变量 ODDS_API_KEY（ef181e66ef2c1dbf09619457ba9b3c0c）
+API-SPORTS（api-football）账号：laoying991014@gmail.com（用 Google 登录，免费 100 次/天）
+API-SPORTS Key：46218030426ea4f7b6dda5b7e80f79f6（已存在数据库 settings → api_football_key）
