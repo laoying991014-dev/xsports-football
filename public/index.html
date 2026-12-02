@@ -738,6 +738,7 @@ function applyBootstrap(d){
     if(!STATS.leagues.some(function(x){ return x.k === state.statsLg; })) state.statsLg = STATS.leagues[0].k;
   }
   if(d.parlay) PARLAY = d.parlay;
+  SUPPORT = (d.support && d.support.url) ? d.support : { telegram: '', url: '' };
   /* 联赛标签以后台注册表为准：新联赛自动出现，不用改代码 */
   if(d.leagues && d.leagues.length) LEAGUES = d.leagues;
   sortByKickoff();
@@ -1044,6 +1045,8 @@ function ticketType(){
 function ticketTypeOf(b){ var n = b.items.length; return n <= 1 ? L('单关','Single') : n + L('串1','-fold'); }
 /* 串关赔率加成：后台可设每档串关注数的加成百分比（单关无加成） */
 var PARLAY = { enabled: false, bonus: {} };
+/* 客服 Telegram：后台设置后，前台「我的」页可一键跳转 */
+var SUPPORT = { telegram: '', url: '' };
 function parlayPct(n){
   if(!PARLAY || !PARLAY.enabled || n <= 1) return 0;
   var v = Number((PARLAY.bonus || {})[String(n)] || 0);
@@ -1860,6 +1863,13 @@ function renderMe(){
   html += '</div>';
 
   html += '<div class="card"><div class="sec-h" style="margin-bottom:4px"><span class="bar"></span><h2 style="font-size:14px">'+L('客服与帮助','Support')+'</h2></div>'+
+    (SUPPORT.url
+      ? '<a class="mrow" href="'+esc(SUPPORT.url)+'" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit">'
+      : '<div class="mrow" data-act="supportMissing" style="cursor:pointer">')+
+      '<div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2AABEE" stroke-width="1.7"><path d="M21 4L3.4 11.1c-.8.3-.8 1.4 0 1.7l4.4 1.4 1.7 4.3c.3.8 1.4.9 1.8.1l2.4-2.3 4 2.9c.6.4 1.4 0 1.6-.7L22.5 5c.2-.8-.6-1.5-1.5-1z"/><path d="M8.2 14.5L18 7.4"/></svg></div>'+
+      '<div class="tx"><b>'+L('Telegram 客服','Telegram support')+'</b><small>'+(SUPPORT.url ? esc(SUPPORT.telegram || L('点击联系在线客服','Tap to chat with us')) : L('客服暂未配置，请联系管理员','Support is not configured yet'))+'</small></div>'+
+      '<div class="rt">›</div>'+
+    (SUPPORT.url ? '</a>' : '</div>')+
     '<div class="mrow" data-act="openFaq"><div class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 16v-4M12 8.5v.5"/></svg></div>'+
       '<div class="tx"><b>'+L('常见问题','FAQ')+'</b><small>'+L('投注规则 / 结算 / 积分来源','Betting rules · settlement · points')+'</small></div>'+
       '<div class="rt">›</div></div>'+
@@ -2367,6 +2377,7 @@ document.addEventListener('click', function(e){
   if(act === 'openWon'){ openWonSheet(); return; }
   if(act === 'betDetail'){ openBetDetailSheet(el.getAttribute('data-ticket')); return; }
   if(act === 'openFaq'){ openFaqSheet(); return; }
+  if(act === 'supportMissing'){ toast(L('客服 Telegram 暂未配置，请联系管理员','Telegram support is not configured yet')); return; }
   if(act === 'openPwd'){ openPwdSheet(); return; }
   if(act === 'savePwd'){ savePwd(); return; }
   if(act === 'goRecharge'){ openRechargeSheet(); return; }

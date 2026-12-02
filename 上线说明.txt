@@ -206,6 +206,12 @@
 - 前端确认投注与后端下单双重校验，低于最低额度直接拒绝；从串关删到单关时自动把金额提升到 10,000
 - 已实测：单关 5,000 拒绝、串关 500 拒绝；单关 10,000、串关 1,000 正常下单
 
+三-23 右下角「我的」Telegram 客服入口
+- 前台「我的」页「客服与帮助」卡片顶部新增「Telegram 客服」，点击直接打开 Telegram 聊天
+- 后台「比赛管理」工具栏新增「客服 Telegram」按钮，可填 @用户名、+手机号 或完整 t.me 链接
+- 未配置时前台显示「客服暂未配置」并提示联系管理员；保存后前台刷新即生效
+- 服务端接口：GET/PUT /api/admin/support，设置存于 settings → support；/api/bootstrap 会返回 support 给前台
+
 四、日常维护
 - 改后台密码：Render 控制台 → 该服务 → Environment → ADMIN_PASSWORD 修改后重新部署
 - 改代码：本地改完 git push 到 main，Render 自动重新部署

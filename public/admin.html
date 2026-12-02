@@ -207,6 +207,7 @@ function matchesView(){
   return '<div class="bar" style="margin-bottom:10px">' +
       '<button class="btn btn-p" id="addMatch">＋ 新增比赛</button>' +
       '<button class="btn btn-o" id="parlayBtn">串关赔率</button>' +
+      '<button class="btn btn-o" id="supportBtn">客服 Telegram</button>' +
       '<button class="btn btn-o" id="settleBtn">一键结算</button>' +
       '<button class="btn btn-o" id="syncBtn">同步真实赛事</button>' +
       '<button class="btn btn-o" id="jcBtn">竞彩同步</button>' +
@@ -520,9 +521,70 @@ function openParlayModal(){
     };
   }).catch(function(err){ alert('读取串关设置失败：' + err.message); });
 }
-function toastNote(msg){
-  var t = document.getElementById('parlayBtn');
-  if(t){ t.textContent = msg; setTimeout(function(){ t.textContent = '串关赔率'; }, 1600); }
+function openSupportModal(){
+  api('/api/admin/support').then(function(cfg){
+    var tg = (cfg && cfg.telegram) || '';
+    var initUrl = (cfg && cfg.url) || '';
+    var html = '<div class="overlay" data-close><div class="modal" style="max-width:520px" onclick="event.stopPropagation()">' +
+      '<div class="modal-hd"><b>客服 Telegram</b><div class="sp"></div><button class="btn btn-o btn-s" data-closebtn>关闭</button></div>' +
+      '<div class="modal-bd">' +
+        '<div class="hint" style="margin-bottom:12px;line-height:1.7">填 Telegram 用户名、手机号或完整链接均可，例如 <b>@your_support</b>、<b>+959xxxxxxxx</b>、<b>https://t.me/your_support</b>。保存后，前台「我的 → 客服与帮助」会出现 Telegram 客服入口，玩家点击直接跳转。</div>' +
+        '<div class="field"><label>Telegram 客服号</label>' +
+        '<input class="odds-input" id="spTg" type="text" maxlength="128" value="' + esc(tg) + '" placeholder="@your_support 或 +959xxxxxxxx" style="width:100%"></div>' +
+        '<div class="hint" id="spPrev" style="margin-top:8px;line-height:1.7;word-break:break-all"></div>' +
+        '<div class="err" id="spErr"></div>' +
+      '</div>' +
+      '<div class="modal-ft"><button class="btn btn-o" data-closebtn>取消</button>' +
+      '<button class="btn btn-p" id="spSave">保存</button></div></div></div>';
+    document.getElementById('modal-root').innerHTML = html;
+    bindOverlay();
+    var input = document.getElementById('spTg');
+    var prev = document.getElementById('spPrev');
+    function preview(){
+      var v = String(input.value || '').trim();
+      var url = '';
+      if(!v) url = '';
+      else if(/^https?:\/\/(t\.me|telegram\.me)\//i.test(v)) url = v;
+      else if(/^(t\.me|telegram\.me)\//i.test(v)) url = 'https://' + v;
+      else {
+        var x = v.replace(/^@/, '').replace(/\s+/g, '');
+        if(/^\+?\d{5,}$/.test(x)) url = 'https://t.me/+' + x.replace(/^\+/, '');
+        else if(x) url = 'https://t.me/' + encodeURIComponent(x);
+      }
+      prev.innerHTML = url
+        ? '跳转链接：<span style="color:#7dd3fc">' + esc(url) + '</span>'
+        : (v ? '这个号码格式无法生成链接，请检查' : '未填写时前台显示「客服暂未配置」');
+      prev.style.color = (v && !url) ? '#fca5a5' : '';
+    }
+    input.oninput = preview;
+    preview();
+    document.getElementById('spSave').onclick = function(){
+      var val = String(input.value || '').trim();
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = '保存中…';
+      api('/api/admin/support', { method: 'PUT', body: JSON.stringify({ telegram: val }) })
+        .then(function(r){
+          if(!r.url && val){ throw new Error('号码格式不正确，请填 @用户名、+手机号 或完整 t.me 链接'); }
+          closeModal();
+          toastNote(r.url ? '客服已保存' : '客服已清空', 'supportBtn');
+        })
+        .catch(function(err){
+          btn.disabled = false;
+          btn.textContent = '保存';
+          document.getElementById('spErr').textContent = err.message;
+        });
+    };
+  }).catch(function(err){ alert('读取客服设置失败：' + err.message); });
+}
+/* 工具栏按钮临时提示，1.6 秒后恢复原文字 */
+function toastNote(msg, id){
+  var t = document.getElementById(id || 'parlayBtn');
+  if(!t) return;
+  var orig = t.getAttribute('data-label') || t.textContent;
+  t.setAttribute('data-label', orig);
+  t.textContent = msg;
+  setTimeout(function(){ t.textContent = orig; }, 1600);
 }
 function openOddsModal(m){
   var o = m.o || {};
@@ -706,6 +768,8 @@ function bind(){
   if(addBtn) addBtn.onclick = openAddModal;
   var parlayBtn = document.getElementById('parlayBtn');
   if(parlayBtn) parlayBtn.onclick = openParlayModal;
+  var supportBtn = document.getElementById('supportBtn');
+  if(supportBtn) supportBtn.onclick = openSupportModal;
   var resultsBtn = document.getElementById('resultsBtn');
   if(resultsBtn) resultsBtn.onclick = function(){
     resultsBtn.textContent = '结算中…';

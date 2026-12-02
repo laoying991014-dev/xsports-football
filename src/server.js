@@ -410,13 +410,14 @@ app.get('/api/bootstrap', async (req, res, next) => {
   maybeSyncStats();
   try { await autoAdvanceMatches(); } catch (e) { /* 自动进程失败不影响页面 */ }
   try {
-    const [teams, matches, news, leagues, parlay, statsRow] = await Promise.all([
+    const [teams, matches, news, leagues, parlay, statsRow, supportRow] = await Promise.all([
       pool.query('select * from teams order by id'),
       pool.query('select * from matches where hidden is not true order by day, time'),
       pool.query('select * from news order by id'),
       pool.query('select value from settings where key = $1', ['leagues']),
       pool.query('select value from settings where key = $1', ['parlay']),
       pool.query("select value from settings where key = 'stats_cache'"),
+      pool.query("select value from settings where key = 'support'"),
     ]);
     const teamMap = {};
     const logoMap = {};
@@ -442,6 +443,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
       scorers: (leagues.rows[0] && leagues.rows[0].value && leagues.rows[0].value.scorers) || [],
       leagues: await buildLeagues(matches.rows, teams.rows, labels),
       parlay: (parlay.rows[0] && parlay.rows[0].value) || { enabled: false, bonus: {} },
+      support: supportInfo(supportRow.rows[0] && supportRow.rows[0].value),
       stats: (statsRow.rows[0] && statsRow.rows[0].value) || null,
       updatedAt: new Date().toISOString(),
     });
@@ -982,6 +984,33 @@ app.put('/api/admin/parlay', requireAdmin, async (req, res, next) => {
       [value]
     );
     res.json({ ok: true, enabled, bonus });
+  } catch (e) { next(e); }
+});
+
+/* 客服 Telegram 设置 */
+function supportInfo(v) {
+  const raw = String((v && v.telegram) || '').trim().slice(0, 128);
+  if (!raw) return { telegram: '', url: '' };
+  let url = '';
+  if (/^https?:\/\/(t\.me|telegram\.me)\//i.test(raw)) url = raw;
+  else if (/^(t\.me|telegram\.me)\//i.test(raw)) url = 'https://' + raw;
+  else {
+    const x = raw.replace(/^@/, '').replace(/\s+/g, '');
+    if (/^\+?\d{5,}$/.test(x)) url = 'https://t.me/+' + x.replace(/^\+/, '');
+    else if (x) url = 'https://t.me/' + encodeURIComponent(x);
+  }
+  return { telegram: raw, url };
+}
+app.get('/api/admin/support', requireAdmin, async (req, res, next) => {
+  try {
+    res.json(supportInfo(await getSetting('support')));
+  } catch (e) { next(e); }
+});
+app.put('/api/admin/support', requireAdmin, async (req, res, next) => {
+  try {
+    const info = supportInfo({ telegram: (req.body || {}).telegram });
+    await setSetting('support', info);
+    res.json(Object.assign({ ok: true }, info));
   } catch (e) { next(e); }
 });
 
