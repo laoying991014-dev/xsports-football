@@ -1087,7 +1087,10 @@ async function runSync(opts) {
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
     });
     const budget = await oddsBudget(15);
-    const extraBudget = Math.max(0, budget.left - 15);
+    const lastRemain = Number(((await getSetting('sync_last')) || {}).remaining || 999);
+    let extraBudget = Math.max(0, budget.left - 15);
+    if (lastRemain < 25) extraBudget = 0; // 月底额度快用完时只保主联赛，避免整次同步失败
+    if (opts && Number(opts.extras) >= 0) extraBudget = Math.min(extraBudget, Number(opts.extras));
     const cur = Number(((await getSetting('extra_cursor')) || {}).n || 0);
     let plan = main.slice();
     if (extraBudget > 0 && extras.length) {
