@@ -570,6 +570,13 @@ function fmtStamp(v){
   function p(n){ return n < 10 ? '0' + n : '' + n; }
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
+var kickedOnce = false;
+function kickedOut(){
+  if(kickedOnce) return;
+  kickedOnce = true;
+  toast(L('账号已在其他设备登录，当前设备已被强制下线','Signed in on another device — this device has been signed out'));
+  go('login');
+}
 function syncAccount(){
   fetch('/api/auth/me', {credentials:'same-origin'}).then(function(r){ return r.json(); })
     .then(function(d){
@@ -587,6 +594,7 @@ function syncAccount(){
         state.balance = 0;
         state.bets = [];
         state.ledger = [];
+        if(d && d.kicked) kickedOut();
       }
       render();
     })
@@ -643,16 +651,21 @@ function toggleFollow(mid){
       .catch(function(){ toast(L('收藏已保存在本机，稍后会自动同步','Saved locally, will sync later')); });
   }
 }
-/* 结算后会改状态：登录状态下每 45 秒静默刷新一次注单与余额 */
+/* 结算后会改状态：登录状态下每 15 秒静默刷新一次注单与余额；同时检测是否被其他设备顶下线 */
 setInterval(function(){
   if(!state.user || !state.user.loggedIn) return;
   if(location.hash.indexOf('login') > -1) return;
   fetch('/api/auth/me', {credentials:'same-origin'}).then(function(r){ return r.ok ? r.json() : null; })
     .then(function(d){
+      if(d && d.kicked){
+        state.user = {loggedIn:false, uid:'', username:'', name:'', level:''};
+        state.balance = 0; state.bets = []; state.ledger = [];
+        render(); kickedOut(); return;
+      }
       if(d && d.loggedIn && d.user.balance !== state.balance){ state.balance = d.user.balance; }
       reloadAccount();
     }).catch(function(){});
-}, 45000);
+}, 15000);
 
 /* 本站用户编号：自动生成并保存在本机，后台“用户管理”按此编号归档 */
 var CLIENT_ID = (function(){
@@ -2336,6 +2349,7 @@ document.addEventListener('click', function(e){
       .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
       .then(function(x){
         if(!x.ok){ fail(x.d.error || L('操作失败','Request failed')); return; }
+        kickedOnce = false;
         state.user = {
           loggedIn: true, uid: x.d.user.uid, username: x.d.user.username,
           name: x.d.user.name || x.d.user.username,

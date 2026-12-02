@@ -85,8 +85,9 @@ function verifyPassword(pwd, stored) {
   }
 }
 
-function playerCookie(uid) {
-  const payload = Buffer.from(JSON.stringify({ uid, exp: Date.now() + PLAYER_TTL })).toString('base64url');
+function newSid() { return crypto.randomBytes(18).toString('hex'); }
+function playerCookie(uid, sid) {
+  const payload = Buffer.from(JSON.stringify({ uid, sid, exp: Date.now() + PLAYER_TTL })).toString('base64url');
   const token = payload + '.' + sign(payload);
   return `${PLAYER_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${PLAYER_TTL / 1000}`;
 }
@@ -102,7 +103,7 @@ function readPlayer(req) {
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!data.exp || data.exp < Date.now()) return null;
-    return { uid: data.uid };
+    return { uid: data.uid, sid: data.sid || '' };
   } catch (e) {
     return null;
   }
@@ -110,9 +111,16 @@ function readPlayer(req) {
 async function loadPlayer(req) {
   const s = readPlayer(req);
   if (!s) return null;
-  const { rows } = await pool.query('select uid, username, name, balance, status from users where uid = $1', [s.uid]);
+  const { rows } = await pool.query('select uid, username, name, balance, status, sess from users where uid = $1', [s.uid]);
   if (!rows.length) return null;
   const u = rows[0];
+  /* 单设备登录：会话编号必须与数据库当前编号一致，旧设备自动失效。
+     升级前的旧 Cookie 没有会话编号：在账号尚未产生新登录前继续有效，一旦有新设备登录即失效。 */
+  if (s.sid) {
+    if (!u.sess || s.sid !== u.sess) return null;
+  } else if (u.sess) {
+    return null;
+  }
   return { uid: u.uid, username: u.username || '', name: u.name || u.username || u.uid, balance: Number(u.balance), status: u.status };
 }
 function requirePlayer(req, res, next) {
@@ -451,15 +459,16 @@ app.post('/api/auth/register', async (req, res, next) => {
     if (!uid) return res.status(500).json({ error: '用户编号分配失败，请重试' });
     const name = String(nickname || '').trim().slice(0, 40) || phone;
     const startBalance = START_BALANCE > 0 ? START_BALANCE : 0;
+    const sid = newSid();
     await pool.query(
-      `insert into users(uid,name,phone,username,pass_hash,balance,status,last_seen)
-       values($1,$2,$3,$4,$5,$6,'active',now())`,
-      [uid, name, phone, phone, hashPassword(password), startBalance]
+      `insert into users(uid,name,phone,username,pass_hash,balance,status,last_seen,sess)
+       values($1,$2,$3,$4,$5,$6,'active',now(),$7)`,
+      [uid, name, phone, phone, hashPassword(password), startBalance, sid]
     );
     if (startBalance > 0) {
       await writeLedger(uid, 'recharge', startBalance, startBalance, null, '新用户注册赠送积分');
     }
-    res.setHeader('Set-Cookie', playerCookie(uid));
+    res.setHeader('Set-Cookie', playerCookie(uid, sid));
     res.json({ ok: true, user: { uid, username: phone, name, balance: startBalance, status: 'active' } });
   } catch (e) { next(e); }
 });
@@ -477,21 +486,31 @@ app.post('/api/auth/login', async (req, res, next) => {
       return res.status(401).json({ error: '手机号或密码不正确' });
     }
     const u = rows[0];
-    await pool.query('update users set last_seen = now() where uid = $1', [u.uid]);
-    res.setHeader('Set-Cookie', playerCookie(u.uid));
+    const sid = newSid();
+    /* 每次登录写入新的会话编号，其他设备上的旧编号立即失效 */
+    await pool.query('update users set last_seen = now(), sess = $2 where uid = $1', [u.uid, sid]);
+    res.setHeader('Set-Cookie', playerCookie(u.uid, sid));
     res.json({ ok: true, user: { uid: u.uid, username: u.username, name: u.name, balance: Number(u.balance), status: u.status } });
   } catch (e) { next(e); }
 });
 
-app.post('/api/auth/logout', (req, res) => {
-  res.setHeader('Set-Cookie', `${PLAYER_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
-  res.json({ ok: true });
+app.post('/api/auth/logout', async (req, res, next) => {
+  try {
+    const s = readPlayer(req);
+    if (s && s.sid) await pool.query('update users set sess = null where uid = $1 and sess = $2', [s.uid, s.sid]);
+    res.setHeader('Set-Cookie', `${PLAYER_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
 });
 
 app.get('/api/auth/me', async (req, res, next) => {
   try {
     const u = await loadPlayer(req);
-    if (!u) return res.json({ loggedIn: false });
+    if (!u) {
+      const s = readPlayer(req);
+      /* 浏览器仍带着有效签名 Cookie，但会话编号已被新设备顶掉 */
+      return res.json({ loggedIn: false, kicked: !!(s && s.sid) });
+    }
     res.json({ loggedIn: true, user: u });
   } catch (e) { next(e); }
 });
