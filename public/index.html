@@ -684,7 +684,7 @@ function applyBootstrap(d){
 function bootData(){
   var done = false;
   function start(){ if(done) return; done = true; bootRoute(); }
-  fetch('/api/bootstrap').then(function(r){ return r.json(); })
+  fetch('/api/bootstrap', {cache:'no-store'}).then(function(r){ return r.json(); })
     .then(function(d){ applyBootstrap(d); reloadAccount(); start(); })
     .catch(function(){ start(); });
   setTimeout(function(){ if(!done) start(); }, 2500);
