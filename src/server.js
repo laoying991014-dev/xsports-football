@@ -959,6 +959,11 @@ async function runSync(opts) {
         "insert into settings(key,value) values('sync_last',$1) on conflict (key) do update set value = excluded.value",
         [summary]
       );
+      // 本次同步若带进新球队，顺手补队徽（限 5 次请求，避免挤占每日额度）
+      const miss = await pool.query("select count(*) c from teams t where (t.logo is null or t.logo='') and exists(select 1 from matches m where m.h=t.id or m.a=t.id)");
+      if (Number(miss.rows[0].c) > 0) {
+        apiFootballKey().then((key) => key && feed.fillLogoBySearch(pool, { apiKey: key, limit: 5 })).catch(() => {});
+      }
     }
     return summary;
   } finally {
