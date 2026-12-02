@@ -395,4 +395,70 @@ async function syncResults(pool, opts) {
   return { ok: true, updated, requests, remaining, time: new Date().toISOString() };
 }
 
-module.exports = { syncFixtures, syncResults, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
+/* ---------------- 队徽回填（api-football 官方队徽 CDN，按联赛整队拉取） ---------------- */
+const LOGO_LEAGUES = [
+  { id: 39, lg: 'EPL' }, { id: 140, lg: 'LALIGA' }, { id: 135, lg: 'SERIEA' },
+  { id: 78, lg: 'BUNDES' }, { id: 61, lg: 'LIGUE1' }, { id: 2, lg: 'UCL' }, { id: 17, lg: 'ASIA' },
+];
+
+async function syncTeamLogos(pool, opts) {
+  const key = (opts && opts.apiKey) || process.env.API_FOOTBALL_KEY || '';
+  if (!key) return { ok: false, error: '未配置比分服务 Key' };
+  const season = (opts && opts.season) || 2026;
+  const { rows: teams } = await pool.query('select id, cn, en, ab, lgs, logo from teams');
+  const byLg = new Map();
+  for (const t of teams) for (const l of (t.lgs || [])) {
+    if (!byLg.has(l)) byLg.set(l, []);
+    byLg.get(l).push(t);
+  }
+  const summary = { ok: true, leagues: [], updated: 0, requests: 0, missing: [] };
+  for (const item of LOGO_LEAGUES) {
+    if (opts && opts.leagues && !opts.leagues.includes(item.lg)) continue;
+    let body, res;
+    try {
+      res = await fetch(`https://v3.football.api-sports.io/teams?league=${item.id}&season=${season}`, {
+        headers: { 'x-apisports-key': key },
+      });
+      body = await res.json();
+      summary.requests += 1;
+    } catch (e) {
+      summary.leagues.push({ lg: item.lg, error: e.message });
+      continue;
+    }
+    if (!res.ok || !Array.isArray(body.response)) {
+      summary.leagues.push({ lg: item.lg, error: (body && body.errors && Object.keys(body.errors).length) ? JSON.stringify(body.errors) : ('HTTP ' + res.status) });
+      continue;
+    }
+    const pool2 = byLg.get(item.lg) || [];
+    let n = 0;
+    for (const row of body.response) {
+      const t = row.team || {};
+      if (!t.logo) continue;
+      // 先在本联赛内找，找不到再全库找
+      let best = null, bestScore = 0;
+      for (const x of pool2) {
+        const sc = nameScore(t.name, x.en);
+        if (sc > bestScore) { bestScore = sc; best = x; }
+      }
+      if (!best || bestScore < 0.34) {
+        best = null; bestScore = 0;
+        for (const x of teams) {
+          const sc = nameScore(t.name, x.en);
+          if (sc > bestScore) { bestScore = sc; best = x; }
+        }
+      }
+      if (!best || bestScore < 0.34) { summary.missing.push(t.name); continue; }
+      if (best.logo === t.logo) continue;
+      await pool.query('update teams set logo = $1 where id = $2', [t.logo, best.id]);
+      best.logo = t.logo;
+      n += 1;
+    }
+    summary.leagues.push({ lg: item.lg, apiTeams: body.response.length, matched: n });
+    summary.updated += n;
+  }
+  summary.missing = Array.from(new Set(summary.missing)).slice(0, 40);
+  summary.time = new Date().toISOString();
+  return summary;
+}
+
+module.exports = { syncFixtures, syncResults, syncTeamLogos, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };

@@ -263,6 +263,7 @@ async function maybeSyncDaily() {
 app.get('/api/bootstrap', async (req, res, next) => {
   maybeSyncDaily();
   maybeSyncResults();
+  maybeSyncLogos();
   try {
     const [teams, matches, news, leagues, parlay] = await Promise.all([
       pool.query('select * from teams order by id'),
@@ -1016,6 +1017,42 @@ async function maybeSyncResults() {
   } catch (e) { /* 忽略 */ }
 }
 
+/* 队徽回填：每 7 天自动跑一次，保证每天同步进来的新球队也有徽章 */
+let logosRunning = false;
+
+async function runLogoBackfill(force) {
+  if (logosRunning) return { ok: false, error: '队徽同步进行中' };
+  const key = await apiFootballKey();
+  if (!key) return { ok: false, error: '未配置比分服务 Key' };
+  logosRunning = true;
+  try {
+    const summary = await feed.syncTeamLogos(pool, { apiKey: key });
+    if (summary && summary.ok) {
+      await pool.query(
+        "insert into settings(key,value) values('logos_last',$1) on conflict (key) do update set value = excluded.value",
+        [summary]
+      );
+      const left = await pool.query("select count(*) c from teams where logo is null or logo = ''");
+      summary.noLogo = Number(left.rows[0].c);
+      console.log('[logos]', summary.updated, '支回填，仍缺', summary.noLogo);
+    }
+    return summary;
+  } catch (e) {
+    return { ok: false, error: e.message };
+  } finally { logosRunning = false; }
+}
+
+async function maybeSyncLogos() {
+  if (logosRunning) return;
+  if (!(await apiFootballKey())) return;
+  try {
+    const last = await getSetting('logos_last');
+    const ms = last && last.time ? new Date(last.time).getTime() : 0;
+    if (Date.now() - ms < 7 * 24 * 60 * 60 * 1000) return;
+    runLogoBackfill().catch(() => {});
+  } catch (e) { /* 忽略 */ }
+}
+
 /* 外部定时器用（免费方案：cron-job.org 每天打一次） */
 app.get('/api/cron/sync', async (req, res, next) => {
   try {
@@ -1042,6 +1079,13 @@ app.get('/api/admin/results', requireAdmin, async (req, res, next) => {
 app.post('/api/admin/results', requireAdmin, async (req, res, next) => {
   try {
     const summary = await runResultsSync(true);
+    res.json(summary);
+  } catch (e) { next(e); }
+});
+
+app.post('/api/admin/logos', requireAdmin, async (req, res, next) => {
+  try {
+    const summary = await runLogoBackfill(true);
     res.json(summary);
   } catch (e) { next(e); }
 });
