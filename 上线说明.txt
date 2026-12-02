@@ -187,6 +187,12 @@
 - 后台工具栏新增「数据榜同步」可立即手动刷新；接口 /api/admin/stats
 - 页面直达：/#stats、/#stats/scorers、/#stats/defense，最后一段可加联赛代码（EPL/LALIGA/SERIEA/BUNDES/LIGUE1）
 
+三-20 后台各场资金与庄家盈亏
+- 后台「投注记录」页顶部新增「各场资金与庄家盈亏」表
+- 每场显示：主队投注额、平局投注额、客队投注额、总投注额与笔数、当前主/平/客赔率
+- 未结束场次显示主胜 / 平 / 客胜三种结果的理论盈亏；已结束场次显示实际盈亏（总投注 − 已派奖）与已结算注数
+- 胜平负投注额按单注统计，串关注单按腿数均摊；接口 /api/admin/bet-summary（近 30 天）
+
 四、日常维护
 - 改后台密码：Render 控制台 → 该服务 → Environment → ADMIN_PASSWORD 修改后重新部署
 - 改代码：本地改完 git push 到 main，Render 自动重新部署
