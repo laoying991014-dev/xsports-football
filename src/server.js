@@ -768,7 +768,7 @@ app.get('/api/admin/session', (req, res) => {
 app.get('/api/admin/stats', requireAdmin, async (req, res, next) => {
   try {
     const [m, b, t, n, u, l] = await Promise.all([
-      pool.query('select count(*)::int as n, count(*) filter (where st = $1)::int as live from matches', ['live']),
+      pool.query('select count(*) filter (where hidden is not true)::int as n, count(*) filter (where st = $1 and hidden is not true)::int as live from matches', ['live']),
       pool.query('select count(*)::int as n, coalesce(sum(stake),0)::numeric as stake from bets'),
       pool.query('select count(*)::int as n from teams'),
       pool.query('select count(*)::int as n from news'),
