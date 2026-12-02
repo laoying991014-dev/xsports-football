@@ -19,8 +19,37 @@ const SPORTS = [
   { lg: 'WORLDCUP', sport: 'soccer_fifa_world_cup' },
 ];
 
-const COLORS = [
-  ['#6CABDD', '#122A4A'], ['#EF0107', '#4A0A06'], ['#DA291C', '#3A0C08'],
+/* 字典之外的常见球队中文名（自动建队时用，避免出现英文队名） */
+const EXTRA_CN = {
+  'Leeds United': '利兹联', 'Sunderland': '桑德兰', 'Burnley': '伯恩利', 'Hull City': '赫尔城',
+  'Coventry City': '考文垂', 'Norwich City': '诺维奇', 'Watford': '沃特福德', 'Middlesbrough': '米德尔斯堡',
+  'West Bromwich Albion': '西布罗姆维奇', 'Sheffield United': '谢菲尔德联', 'Stoke City': '斯托克城',
+  'Swansea City': '斯旺西', 'Cardiff City': '卡迪夫城', 'Preston North End': '普雷斯顿', 'Millwall': '米尔沃尔',
+  'Bristol City': '布里斯托尔城', 'Queens Park Rangers': '女王公园巡游者', 'Blackburn Rovers': '布莱克本',
+  'Derby County': '德比郡', 'Portsmouth': '朴茨茅斯', 'Oxford United': '牛津联', 'Luton Town': '卢顿',
+  'Plymouth Argyle': '普利茅斯', 'Sheffield Wednesday': '谢周三',
+  'Real Zaragoza': '萨拉戈萨', 'Sporting Gijon': '希洪竞技', 'Racing Santander': '桑坦德竞技',
+  'Deportivo La Coruna': '拉科鲁尼亚', 'Malaga': '马拉加', 'Granada': '格拉纳达', 'Almeria': '阿尔梅里亚',
+  'Cadiz': '加的斯', 'Huesca': '韦斯卡', 'Eibar': '埃瓦尔', 'Levante': '莱万特', 'Tenerife': '特内里费',
+  'Sampdoria': '桑普多利亚', 'Spezia': '斯佩齐亚', 'Salernitana': '萨勒尼塔纳', 'Frosinone': '弗洛西诺内',
+  'Cremonese': '克雷莫纳', 'Bari': '巴里', 'Palermo': '巴勒莫', 'Pisa': '比萨', 'Sassuolo': '萨索洛',
+  'Schalke 04': '沙尔克04', 'Hamburger SV': '汉堡', 'Fortuna Dusseldorf': '杜塞尔多夫', 'Hannover 96': '汉诺威96',
+  '1. FC Koln': '科隆', 'Hertha Berlin': '柏林赫塔', 'Karlsruher SC': '卡尔斯鲁厄', 'Nurnberg': '纽伦堡',
+  'Paderborn': '帕德博恩', 'Darmstadt 98': '达姆施塔特',
+  'SC Paderborn': '帕德博恩', 'FC Schalke 04': '沙尔克04', '1. FC Köln': '科隆', '1. FC Koln': '科隆',
+  'Málaga': '马拉加', 'Elche CF': '埃尔切', 'Real Racing Club de Santander': '桑坦德竞技',
+  'Deportivo La Coruña': '拉科鲁尼亚', 'Le Mans FC': '勒芒', 'Lorient': '洛里昂', 'Troyes': '特鲁瓦',
+  'Elversberg': '埃尔弗斯贝格',
+  'Aston Villa': '阿斯顿维拉', 'Ipswich Town': '伊普斯维奇', 'Southampton': '南安普顿', 'Leicester City': '莱斯特城',
+  'Nottingham Forest': '诺丁汉森林', 'Wolverhampton Wanderers': '狼队', 'Brighton and Hove Albion': '布莱顿',
+  'Newcastle United': '纽卡斯尔联', 'Tottenham Hotspur': '托特纳姆热刺', 'West Ham United': '西汉姆联',
+  'Manchester United': '曼联', 'Manchester City': '曼彻斯特城', 'Crystal Palace': '水晶宫',
+};
+
+const EXTRA_NORM = new Map();
+Object.keys(EXTRA_CN).forEach((k) => EXTRA_NORM.set(norm(k), EXTRA_CN[k]));
+
+const COLORS = [  ['#6CABDD', '#122A4A'], ['#EF0107', '#4A0A06'], ['#DA291C', '#3A0C08'],
   ['#00A650', '#053D1E'], ['#FDB913', '#3C2A05'], ['#8B1E3F', '#2A0A14'],
   ['#1B3C73', '#0A1526'], ['#E30613', '#3A0206'], ['#552583', '#170B25'],
 ];
@@ -58,7 +87,7 @@ function makeResolver(teams, aliases) {
   return function resolve(apiName) {
     const n = norm(apiName);
     if (!n) return null;
-    if (alias.has(n)) return byId.get(alias.get(n)) || null;
+    if (alias.has(n)) return alias.get(n) || null;
     // 完全同名 / 包含关系 / 词重合度高
     let best = null, bestScore = 0;
     for (const t of normTeams) {
@@ -71,7 +100,7 @@ function makeResolver(teams, aliases) {
       if (t.ab && t.ab === n) sc = Math.max(sc, 0.9);
       if (sc > bestScore) { bestScore = sc; best = t; }
     }
-    if (best && bestScore >= 0.6) return byId.get(best.id) || null;
+    if (best && bestScore >= 0.6) return best.id || null;
     return null;
   };
 }
@@ -163,10 +192,11 @@ async function ensureTeam(pool, apiName, lg, cache) {
   const id = 'T' + crypto.createHash('sha1').update(apiName).digest('hex').slice(0, 5).toUpperCase();
   const ab = (norm(apiName).split(' ').map((w) => w[0]).join('').slice(0, 3) || 'T').toUpperCase();
   const c = COLORS[Math.abs(crypto.createHash('md5').update(apiName).digest().readInt32LE(0)) % COLORS.length];
+  const cn = EXTRA_CN[apiName] || EXTRA_NORM.get(norm(apiName)) || apiName;
   await pool.query(
     `insert into teams(id,cn,en,ab,c1,c2,lgs) values($1,$2,$3,$4,$5,$6,$7)
      on conflict (id) do update set lgs = (select array_agg(distinct x) from unnest(teams.lgs || excluded.lgs) x)`,
-    [id, apiName, apiName, ab, c[0], c[1], [lg]]
+    [id, cn, apiName, ab, c[0], c[1], [lg]]
   );
   cache.set(apiName, id);
   return id;
@@ -265,4 +295,4 @@ async function syncFixtures(pool, opts) {
   return Object.assign({ ok: true }, summary);
 }
 
-module.exports = { syncFixtures, SPORTS, buildOdds, norm };
+module.exports = { syncFixtures, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
