@@ -85,7 +85,7 @@ var KINDS = [['recharge','充值'],['withdraw','提现'],['adjust','调整'],['b
 
 var state = {
   user: null, tab: 'matches',
-  matches: [], bets: [], teams: [], stats: null,
+  matches: [], bets: [], betSummary: [], teams: [], stats: null,
   users: [], ledger: [], ledgerSummary: null,
   userQuery: '', ledgerKind: '', ledgerUid: ''
 };
@@ -226,8 +226,44 @@ function userCell(name, phone, uid){
 function statusLabel(s){
   return ({pending:'待结算',won:'已中奖',lost:'未中奖',void:'已取消'})[s] || s;
 }
+function profitTxt(v){
+  if(v == null) return '<span class="muted">—</span>';
+  var n = Number(v) || 0;
+  var c = n > 0 ? 'var(--green)' : (n < 0 ? 'var(--red)' : 'var(--t3)');
+  return '<b style="color:' + c + '">' + (n > 0 ? '+' : '') + fmt(Math.round(n)) + '</b>';
+}
+function betSummaryView(){
+  var rows = (state.betSummary || []).map(function(m){
+    var o = m.odds || {};
+    var oddsTxt = (o.h && o.d && o.a)
+      ? '<span style="font-family:Barlow">主 ' + Number(o.h).toFixed(2) + ' · 平 ' + Number(o.d).toFixed(2) + ' · 客 ' + Number(o.a).toFixed(2) + '</span>'
+      : '<span class="muted">赔率未开</span>';
+    var profit;
+    if(m.actualProfit != null){
+      profit = profitTxt(m.actualProfit) + '<div class="muted" style="font-size:11px">已结算 ' + (m.settledBets || 0) + ' 注</div>';
+    } else {
+      profit = '<div class="muted" style="font-size:11px;line-height:1.7">' +
+        '主胜 ' + profitTxt(m.scenario && m.scenario.h) + ' / 平 ' + profitTxt(m.scenario && m.scenario.d) + ' / 客胜 ' + profitTxt(m.scenario && m.scenario.a) + '</div>';
+    }
+    var score = (m.st === 'ft' || m.st === 'finished') ? ' <b>' + esc(m.scH == null ? '' : m.scH) + '-' + esc(m.scA == null ? '' : m.scA) + '</b>' : '';
+    return '<tr>' +
+      '<td>' + esc(teamCn(m.h) + ' vs ' + teamCn(m.a)) + score +
+        '<div class="muted" style="font-size:11px">' + esc(m.lg) + ' · ' + esc((m.day || '') + ' ' + (m.time || '')) + '</div></td>' +
+      '<td>' + fmt(Math.round(m.homeStake || 0)) + '</td>' +
+      '<td>' + fmt(Math.round(m.drawStake || 0)) + '</td>' +
+      '<td>' + fmt(Math.round(m.awayStake || 0)) + '</td>' +
+      '<td><b>' + fmt(Math.round(m.totalStake || 0)) + '</b><div class="muted" style="font-size:11px">' + (m.ticketCount || 0) + ' 笔</div></td>' +
+      '<td>' + oddsTxt + '</td>' +
+      '<td>' + profit + '</td></tr>';
+  }).join('');
+  if(!rows) return '';
+  return '<div class="card"><div class="card-hd"><b>各场资金与庄家盈亏</b><div class="sp"></div><span class="muted" style="font-size:11.5px">近 30 天有投注的场次</span></div>' +
+    '<div style="max-height:44vh;overflow:auto"><table><thead><tr><th>比赛 / 开赛</th><th>主队投注</th><th>平局投注</th><th>客队投注</th><th>总投注</th><th>当前赔率</th><th>庄家盈亏</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="muted" style="font-size:11px;padding:9px 14px;line-height:1.6">主/平/客投注额按胜平负盘统计；串关注单按腿数均摊。未结束场次显示“主胜 / 平 / 客胜”三种结果的理论盈亏；已结束场次显示实际已结算盈亏（总投注 − 已派奖）。</div></div>';
+}
 function betsView(){
-  if(!state.bets.length) return '<div class="card"><div class="card-hd"><b>投注记录</b></div><div style="padding:26px;color:var(--t3);font-size:12.5px">暂无投注记录</div></div>';
+  var summary = betSummaryView();
+  if(!state.bets.length) return summary + '<div class="card"><div class="card-hd"><b>投注记录</b></div><div style="padding:26px;color:var(--t3);font-size:12.5px">暂无投注记录</div></div>';
   var rows = state.bets.map(function(b){
     var n = (b.items || []).length;
     var head = (b.items || [])[0] || {};
@@ -878,7 +914,11 @@ function bind(){
 function loadStats(){ return api('/api/admin/stats').then(function(s){ state.stats = s; render(); }); }
 function loadMatches(){ return api('/api/admin/matches').then(function(d){ state.matches = d; }); }
 function loadTeams(){ return api('/api/admin/teams').then(function(d){ state.teams = d; }); }
-function loadBets(){ return api('/api/admin/bets?limit=50').then(function(d){ state.bets = d; }).then(render); }
+function loadBets(){
+  return Promise.all([api('/api/admin/bets?limit=50'), api('/api/admin/bet-summary').catch(function(){ return []; })])
+    .then(function(r){ state.bets = r[0] || []; state.betSummary = r[1] || []; })
+    .then(render);
+}
 function loadUsers(){
   var q = state.userQuery ? '?q=' + encodeURIComponent(state.userQuery) : '';
   return api('/api/admin/users' + q).then(function(d){ state.users = d; render(); });

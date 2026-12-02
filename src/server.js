@@ -964,6 +964,71 @@ app.get('/api/admin/bets', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+/* 各场资金分布与庄家盈亏：主/平/客投注额、当前赔率、已结算实际盈亏或胜平负三种结果的理论盈亏 */
+app.get('/api/admin/bet-summary', requireAdmin, async (req, res, next) => {
+  try {
+    const { rows: bets } = await pool.query(
+      `select ticket, client, items, stake, ret, status from bets
+       where created_at > now() - interval '30 days' order by id desc limit 5000`
+    );
+    const mids = new Set();
+    for (const b of bets) for (const it of b.items || []) if (it && it.mid) mids.add(String(it.mid));
+    if (!mids.size) return res.json([]);
+    const { rows: ms } = await pool.query(
+      `select id, lg, h, a, day, time, st, sc_h, sc_a, odds from matches where id = any($1::text[])`,
+      [Array.from(mids)]
+    );
+    const map = new Map(ms.map((m) => [String(m.id), m]));
+    const agg = new Map();
+    const get = (id) => {
+      if (!agg.has(id)) agg.set(id, { total: 0, h: 0, d: 0, a: 0, other: 0, settledStake: 0, settledPay: 0, settled: 0, tickets: new Set() });
+      return agg.get(id);
+    };
+    for (const b of bets) {
+      const items = b.items || [];
+      if (!items.length) continue;
+      const share = Number(b.stake) / items.length;
+      const isSettled = b.status === 'won' || b.status === 'lost';
+      for (const it of items) {
+        const id = String(it.mid || '');
+        if (!id || !map.has(id)) continue;
+        const e = get(id);
+        e.tickets.add(String(b.ticket));
+        e.total += share;
+        if (it.mk === '1x2' && ['h', 'd', 'a'].includes(it.pk)) e[it.pk] += share;
+        else e.other += share;
+        if (isSettled) {
+          e.settledStake += share;
+          e.settledPay += b.status === 'won' ? Number(b.ret) / items.length : 0;
+          e.settled++;
+        }
+      }
+    }
+    const round = (n) => Math.round(n * 100) / 100;
+    const out = [];
+    for (const [id, e] of agg) {
+      const m = map.get(id);
+      if (!m) continue;
+      const o = m.odds || {};
+      const odds = { h: Number(o.h) || 0, d: Number(o.d) || 0, a: Number(o.a) || 0 };
+      const pot = e.h + e.d + e.a;
+      const sc = {};
+      for (const k of ['h', 'd', 'a']) sc[k] = odds[k] > 0 ? round(pot - e[k] * odds[k]) : null;
+      out.push({
+        mid: id, lg: m.lg, h: m.h, a: m.a, day: m.day, time: m.time,
+        st: m.st, scH: m.sc_h, scA: m.sc_a, odds,
+        homeStake: round(e.h), drawStake: round(e.d), awayStake: round(e.a), otherStake: round(e.other),
+        totalStake: round(e.total), ticketCount: e.tickets.size,
+        actualProfit: e.settled ? round(e.settledStake - e.settledPay) : null,
+        settledBets: e.settled,
+        scenario: sc,
+      });
+    }
+    out.sort((x, y) => String(x.day || '').localeCompare(String(y.day || '')) || String(x.time || '').localeCompare(String(y.time || '')));
+    res.json(out);
+  } catch (e) { next(e); }
+});
+
 app.patch('/api/admin/bets/:id', requireAdmin, async (req, res, next) => {
   try {
     const { status } = req.body || {};
