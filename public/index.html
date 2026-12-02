@@ -1084,12 +1084,14 @@ function renderSlipBar(){
 /* ---------------- 6. 组件：比赛卡片 ---------------- */
 function matchCard(m, opts){
   opts = opts || {};
-  var sc = m.sc ? m.sc : [0,0];
+  var sc = m.sc || null;
   var o = m.o || {};
   var hasOdds = o.h != null && o.d != null && o.a != null;
   var scHtml = '';
   if(m.st === 'up'){
     scHtml = '<div class="sc"><span class="vs">'+L('VS','VS')+'</span></div>';
+  }else if(!sc){
+    scHtml = '<div class="sc"><span class="vs" style="font-size:12px">'+L(isEnded(m) ? '比分待同步' : '比分待更新', 'Score pending')+'</span></div>';
   }else{
     scHtml = '<div class="sc '+(m.st==='live'?'live':'')+'"><b>'+sc[0]+'</b><span class="c">:</span><b>'+sc[1]+'</b></div>';
   }
