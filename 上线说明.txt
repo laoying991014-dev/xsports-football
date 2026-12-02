@@ -119,8 +119,8 @@
 三-12、前端比赛每天自动同步真实赛事与赔率（2026-12-01 新增）
 1. 数据来源：The Odds API（the-odds-api.com）的免费额度，500 次/月；同步的是真实赛程和真实欧洲盘口赔率（胜平负、亚盘让球、大小球）
 2. 覆盖联赛：英超、西甲、意甲、德甲、法甲（欧冠 / 世界杯赛季有赛事时也可开启）
-3. 自动规则：服务启动后先同步一次，之后每 24 小时自动再同步一次；同一场比赛重复同步只更新赔率，不会产生重复赛事
-4. 外部兜底定时（推荐也配一个，服务休眠时也能保证每天同步）：cron-job.org 建一个每天 1 次的 GET 任务，地址 https://xsports-football.onrender.com/api/cron/sync?token=xsp-sync-2026
+3. 自动规则：服务启动后先同步一次；另外只要有玩家或管理员打开页面，系统会检查上次同步时间，超过 20 小时就自动再同步一次（免费实例会休眠，靠这个机制保证每天都能更新），重复同步只更新赔率，不会产生重复赛事
+4. 外部兜底定时（可选，多一层保险）：cron-job.org 建一个每天 1 次的 GET 任务，地址 https://xsports-football.onrender.com/api/cron/sync?token=xsp-sync-2026
 5. 后台也能手动同步：赛事管理页工具栏「同步真实赛事」按钮，点完弹出每个联赛抓到多少场、剩余额度多少
 6. 队名匹配：内置 116 条中英别名（Manchester City → 曼彻斯特城 等）；万一遇到字典里没有的球队，会自动建一支新队挂在对应联赛下，保证一场不落
 7. 额度计算：每个联赛每次消耗 3 个额度（h2h / spreads / totals 三个市场）；5 大联赛一次 = 15 额度，一天 1 次 ≈ 450 额度/月，正好控制在免费额度内，不建议把欧冠和世界杯全开（会超）
@@ -135,3 +135,5 @@
 五、敏感信息（不要发到公开群）
 Supabase 数据库密码：Xsp2026!Fb#Nb9q
 数据库连接串：postgresql://postgres.vxknvyeqhpakvjjdbjwj:Xsp2026!Fb%23Nb9q@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres
+The Odds API 账号：laoying991014@gmail.com　密码：Xsports2026!（免费 500 credits/月，登录 dash.the-odds-api.com 可看用量）
+The Odds API Key：已配置在 Render 环境变量 ODDS_API_KEY（ef181e66ef2c1dbf09619457ba9b3c0c）
