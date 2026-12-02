@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#10151D">
 <title>休闲体育 · 足球赛事数据平台</title>
+<link rel="icon" type="image/png" href="/logo.png?v=1">
+<link rel="apple-touch-icon" href="/logo.png?v=1">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Barlow:wght@500;600;700&display=swap">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -35,8 +37,9 @@ main{padding:14px 0 calc(var(--nav-h) + 40px)}
   -webkit-backdrop-filter:saturate(150%) blur(16px);backdrop-filter:saturate(150%) blur(16px);border-bottom:1px solid var(--line)}
 .hd{display:flex;align-items:center;gap:12px;height:60px}
 .logo{display:flex;align-items:center;gap:9px;flex:0 0 auto}
-.logo .mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(150deg,#00E68C,#008A5C);
-  display:grid;place-items:center;box-shadow:0 6px 16px rgba(0,200,120,.3)}
+.logo .mark{width:46px;height:36px;border-radius:9px;background:#fff;overflow:hidden;
+  display:grid;place-items:center;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.logo .mark img{width:100%;height:100%;object-fit:contain;display:block}
 .logo b{font-size:17px;font-weight:900;letter-spacing:.08em;display:block;line-height:1.15}
 .logo .tl{font-size:9px;color:var(--t3);letter-spacing:.26em;display:block;margin-top:1px}
 .hnav{display:none;align-items:center;gap:2px}
@@ -950,13 +953,10 @@ function marketsFor(m){
 
 /* ---------------- 5. 页面骨架 ---------------- */
 function logoMark(size){
-  var s = size || 34;
-  return '<span class="mark" style="width:'+s+'px;height:'+s+'px;border-radius:'+Math.round(s*0.3)+'px">'+
-    '<svg width="'+(s*0.58)+'" height="'+(s*0.58)+'" viewBox="0 0 24 24" fill="none">'+
-    '<circle cx="12" cy="12" r="9.4" stroke="rgba(4,23,15,.75)" stroke-width="1.6"/>'+
-    '<path d="M12 6.6l3.4 2.5-1.3 4h-4.2l-1.3-4z" fill="rgba(4,23,15,.9)"/>'+
-    '<path d="M12 2.6v3.8M3.5 8.4l4.2 1M20.5 8.4l-4.2 1M6.4 20.2l2.2-4.1M17.6 20.2l-2.2-4.1" '+
-    'stroke="rgba(4,23,15,.8)" stroke-width="1.5"/></svg></span>';
+  var h = size || 36;
+  var w = Math.round(h * 1.28);
+  return '<span class="mark" style="width:'+w+'px;height:'+h+'px">'+
+    '<img src="/logo.png?v=1" alt="休闲体育" draggable="false"></span>';
 }
 
 function navItems(){
