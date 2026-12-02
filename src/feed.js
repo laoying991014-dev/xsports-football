@@ -42,6 +42,7 @@ const LG_CN = {
   AFC_CHAMPIONS_LEAGUE: ['亚冠', 'AFC Champions League'], UEFA_CHAMPS_LEAGUE_WOMEN: ['女足欧冠', "Women's Champions League"],
   UEFA_EURO_QUALIFIERS: ['欧洲杯预选', 'Euro Qualifiers'], FIFA_CLUB_WORLD_CUP: ['世俱杯', 'Club World Cup'],
   ARGENTINA_PRIMERA_DIVISION: ['阿甲', 'Primera Division'], AUSTRALIA_ALEAGUE: ['澳超', 'A-League'],
+  BRAZIL_CAMPEONATO: ['巴甲', 'Brasileirao'], CHILE_CAMPEONATO: ['智甲', 'Primera Division'], BELGIUM_FIRST_DIV: ['比甲', 'First Division A'],
   ENGLAND_CHAMPIONSHIP: ['英冠', 'Championship'], ENGLAND_LEAGUE_ONE: ['英甲', 'League One'],
   ENGLAND_LEAGUE_TWO: ['英乙', 'League Two'], SPAIN_SEGUNDA_DIVISION: ['西乙', 'Segunda Division'],
   ITALY_SERIE_B: ['意乙', 'Serie B'], GERMANY_2_BUNDESLIGA: ['德乙', '2. Bundesliga'],
