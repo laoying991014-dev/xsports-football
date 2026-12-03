@@ -471,7 +471,12 @@ async function syncResults(pool, opts) {
       if (!lg) continue;
       const short = fx.fixture && fx.fixture.status && fx.fixture.status.short;
       if (!FINISHED.has(short)) continue;
-      if (!fx.goals || fx.goals.home == null || fx.goals.away == null) continue;
+      // 竞猜只结算 90 分钟常规时间 + 伤停补时：优先取 fulltime（不含加时/点球），
+      // 加时赛与点球大战的数据不进入结算。
+      const ftScore = fx.score && fx.score.fulltime;
+      const gh = ftScore && ftScore.home != null ? ftScore.home : (fx.goals && fx.goals.home);
+      const ga = ftScore && ftScore.away != null ? ftScore.away : (fx.goals && fx.goals.away);
+      if (gh == null || ga == null) continue;
       const ms = Date.parse(fx.fixture.date);
       let best = null, bestScore = 0;
       for (const c of cand) {
@@ -489,9 +494,9 @@ async function syncResults(pool, opts) {
       if (!best) continue;
       await pool.query(
         "update matches set st='ft', sc_h=$1, sc_a=$2, min=90 where id=$3 and (st <> 'ft' or sc_h is null or sc_a is null)",
-        [Number(fx.goals.home), Number(fx.goals.away), best.id]
+        [Number(gh), Number(ga), best.id]
       );
-      updated.push({ id: best.id, lg, home: fx.teams.home.name, away: fx.teams.away.name, score: `${fx.goals.home}:${fx.goals.away}` });
+      updated.push({ id: best.id, lg, home: fx.teams.home.name, away: fx.teams.away.name, score: `${gh}:${ga}` });
     }
   }
   return { ok: true, updated, requests, remaining, time: new Date().toISOString() };
