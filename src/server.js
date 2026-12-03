@@ -361,19 +361,44 @@ app.get('/api/cron/tick', async (req, res) => {
   let phase = 0;
   try { phase = await autoAdvanceMatches(); } catch (e) { /* 忽略单次失败 */ }
   const triggered = await maybeSyncJcResults(10 * 60 * 1000);
-  res.json({ ok: true, db: 'up', phase, sync: triggered ? 'triggered' : 'skipped', time: new Date().toISOString() });
+  let daily = null;
+  try { daily = await maybeDailySync(); } catch (e) { daily = { status: 'error', error: e.message }; }
+  res.json({ ok: true, db: 'up', phase, sync: triggered ? 'triggered' : 'skipped', daily, time: new Date().toISOString() });
 });
 
-/* 免费实例会休眠，靠“有人访问时检查是否超过 20 小时没同步”来实现每天自动更新 */
-async function maybeSyncDaily() {
-  if (syncing || !ODDS_API_KEY) return;
-  try {
-    const r = await pool.query("select value from settings where key = 'sync_last'");
-    const last = r.rows[0] ? new Date(r.rows[0].value.time || 0).getTime() : 0;
-    if (Date.now() - last > 20 * 60 * 60 * 1000) {
-      runSync().then((s) => console.log('[sync-auto]', s && (s.ok ? 'ok' : s.error))).catch((e) => console.error('[sync-auto]', e.message));
-    }
-  } catch (e) { /* 忽略 */ }
+/* 免费实例会休眠，靠 GitHub Actions 每 5 分钟请求 /api/cron/tick；
+   北京时间 16:00 后触发当天全量赛事 + 赔率同步（主联赛三个市场全拉） */
+const BJ_OFFSET_MS = 8 * 60 * 60 * 1000;
+const DAILY_SYNC_HOUR = 16;
+const DAILY_SYNC_END_HOUR = 18;
+function beijingClock() {
+  const d = new Date(Date.now() + BJ_OFFSET_MS);
+  return { day: d.toISOString().slice(0, 10), hour: d.getUTCHours(), minute: d.getUTCMinutes() };
+}
+async function maybeDailySync() {
+  const bj = beijingClock();
+  if (bj.hour < DAILY_SYNC_HOUR || bj.hour >= DAILY_SYNC_END_HOUR) return { status: 'outside-window' };
+  const rec = (await getSetting('daily_sync')) || {};
+  if (rec.day === bj.day && rec.status === 'ok') return { status: 'done', day: bj.day };
+  if (syncing || jcRunning) return { status: 'busy', day: bj.day };
+  const lastAt = rec.day === bj.day && rec.at ? new Date(rec.at).getTime() : 0;
+  if (rec.day === bj.day && rec.status === 'running' && Date.now() - lastAt < 15 * 60 * 1000) return { status: 'running', day: bj.day };
+  if (rec.day === bj.day && rec.status === 'fail' && Date.now() - lastAt < 15 * 60 * 1000) return { status: 'retry-later', day: bj.day };
+  await setSetting('daily_sync', { day: bj.day, status: 'running', at: new Date().toISOString(), attempt: Number(rec.day === bj.day ? rec.attempt || 0 : 0) + 1 });
+  (async () => {
+    let jc = null;
+    let odds = null;
+    try { jc = await runJc(true); } catch (e) { jc = { ok: false, error: e.message }; }
+    try { odds = await runSync({ fullMarkets: true }); } catch (e) { odds = { ok: false, error: e.message }; }
+    const ok = !!(odds && odds.ok);
+    await setSetting('daily_sync', {
+      day: bj.day, status: ok ? 'ok' : 'fail', at: new Date().toISOString(), attempt: Number(rec.day === bj.day ? rec.attempt || 0 : 0) + 1,
+      jc: jc && { ok: jc.ok, upserted: jc.upserted, merged: jc.merged, error: jc.error },
+      odds: odds && { ok: odds.ok, upserted: odds.upserted, creditUsed: odds.creditUsed, remaining: odds.remaining, error: odds.error },
+    }).catch(() => {});
+    console.log('[daily-sync]', ok ? 'ok' : 'fail', odds && (odds.error || (odds.upserted + ' 场')));
+  })().catch(() => {});
+  return { status: 'triggered', day: bj.day };
 }
 
 
@@ -1297,13 +1322,14 @@ async function runSync(opts) {
     const reg = await sportsRegistry();
     const allSports = (reg && reg.sports) || [];
     const byLg = new Map(allSports.map((s) => [s.lg, s]));
-    // 主联赛：胜负/让球/大小三个市场按天轮换（每天只花 5 额度），入库时按市场合并，不会覆盖已有赔率
+    const fullMarkets = !!(opts && opts.fullMarkets);
+    // 日常同步按天轮换市场；北京 16:00 的每日全量同步把主联赛三个市场一次拉齐
     const MARKETS = ['h2h', 'spreads', 'totals'];
     const cycle = Number(((await getSetting('odds_cycle')) || {}).n || 0);
     const dayMarket = MARKETS[cycle % MARKETS.length];
-    await setSetting('odds_cycle', { n: cycle + 1, last: dayMarket });
+    if (!fullMarkets) await setSetting('odds_cycle', { n: cycle + 1, last: dayMarket });
     const main = feed.SPORTS.filter((s) => MAIN_SPORTS.includes(s.lg))
-      .map((s) => Object.assign({}, s, { markets: dayMarket }));
+      .map((s) => Object.assign({}, s, { markets: fullMarkets ? 'h2h,spreads,totals' : dayMarket }));
     // 额外联赛：只拉胜负（1 额度/个），先排欧冠、亚冠、世界杯，其余按游标轮转
     const priority = ['UCL', 'ASIA', 'WORLDCUP'];
     let extras = allSports.filter((s) => !MAIN_SPORTS.includes(s.lg));
@@ -1316,7 +1342,7 @@ async function runSync(opts) {
     const lastRemain = Number(((await getSetting('sync_last')) || {}).remaining || 999);
     let extraBudget = Math.max(0, budget.left - MAIN_SPORTS.length);
     if (lastRemain < 25) extraBudget = 0; // 额度快用完时只保主联赛，避免整次同步失败
-    extraBudget = Math.min(extraBudget, 4); // 每次最多再拉 4 个额外联赛
+    extraBudget = Math.min(extraBudget, fullMarkets ? 1 : 4); // 全量三市场 15 额度 + 1 个额外联赛，控制在每日 16 额度
     if (opts && Number(opts.extras) >= 0) extraBudget = Math.min(extraBudget, Number(opts.extras));
     const cur = Number(((await getSetting('extra_cursor')) || {}).n || 0);
     let plan = main.slice();
@@ -1336,11 +1362,11 @@ async function runSync(opts) {
       // 后台手动指定联赛时，只同步指定这些（主联赛带当天市场，其余带胜负）
       const want = opts.sports;
       plan = allSports.filter((s) => want.includes(s.lg)).map((s) => Object.assign({}, s, {
-        markets: MAIN_SPORTS.includes(s.lg) ? dayMarket : 'h2h',
+        markets: MAIN_SPORTS.includes(s.lg) ? (fullMarkets ? 'h2h,spreads,totals' : dayMarket) : 'h2h',
       }));
       for (const s of feed.SPORTS) {
         if (want.includes(s.lg) && !plan.some((p) => p.lg === s.lg)) {
-          plan.push(Object.assign({}, s, { markets: MAIN_SPORTS.includes(s.lg) ? dayMarket : 'h2h' }));
+          plan.push(Object.assign({}, s, { markets: MAIN_SPORTS.includes(s.lg) ? (fullMarkets ? 'h2h,spreads,totals' : dayMarket) : 'h2h' }));
         }
       }
     }

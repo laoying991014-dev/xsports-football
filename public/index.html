@@ -1269,11 +1269,12 @@ function icard(title, v, sub){
 function renderMatches(){
   var base = state.league === 'all' ? MATCHES : MATCHES.filter(function(m){ return m.lg === state.league; });
   var list = base.filter(function(m){
-    if(state.filter === 'all') return true;
+    if(state.filter === 'all') return m.st === 'live' || m.st === 'up';
     if(state.filter === 'live') return m.st === 'live';
     if(state.filter === 'up') return m.st === 'up';
-    return m.st === 'ft';
+    return m.st === 'ft' || m.st === 'finished';
   });
+  if(state.filter === 'ft') list.sort(function(a,b){ return (b.ko || 0) - (a.ko || 0); });
   var html = '<main><div class="wrap">'+
     '<div style="display:flex;align-items:center;gap:10px;margin:4px 0 12px">'+
       '<h1 style="margin:0;font-size:19px;font-weight:800">'+L('足球赛事','Football matches')+'</h1>'+
@@ -1295,7 +1296,7 @@ function renderMatches(){
   }else{
     html += emptyBlock(L('该筛选条件暂无赛事','No matches for this filter'));
   }
-  html += '<div class="notice">'+L('赛事与比分数据由平台后台维护，实时同步自独立数据库。','Fixtures and scores are maintained in the platform backend database.')+'</div>';
+  html += '<div class="notice">'+L('每天北京时间 16:00 自动同步赛事与赔率；已结束比赛自动归档到「已结束」。','Fixtures and odds refresh daily at 16:00 Beijing time; finished matches move to “Finished”.')+'</div>';
   html += '</div></main>';
   return html;
 }
