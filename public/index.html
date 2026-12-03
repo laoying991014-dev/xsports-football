@@ -755,6 +755,30 @@ function bootData(){
   setTimeout(function(){ if(!done) start(); }, 2500);
 }
 
+/* 今日焦点自动刷新：每 5 分钟拉一次最新赛程/赔率，只替换焦点卡片，不打断当前页面 */
+var focusRefreshing = false;
+var focusRefreshedAt = 0;
+function refreshFocus(force){
+  if(focusRefreshing) return;
+  if(!force && Date.now() - focusRefreshedAt < 60 * 1000) return;
+  var el = document.getElementById('focusHero');
+  if(!el) return;
+  focusRefreshing = true;
+  focusRefreshedAt = Date.now();
+  fetch('/api/bootstrap', {cache:'no-store'}).then(function(r){ return r.json(); })
+    .then(function(d){
+      applyBootstrap(d);
+      var cur = document.getElementById('focusHero');
+      if(cur) cur.innerHTML = focusHtml(focusMatch());
+    })
+    .catch(function(){})
+    .then(function(){ focusRefreshing = false; });
+}
+setInterval(function(){ refreshFocus(false); }, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'visible') refreshFocus(false);
+});
+
 /* ---------------- 3. 生成工具 ---------------- */
 function crest(id, size, noWrap){
   var tm = TEAMS[id] || TEAMS.MCI;
@@ -1149,17 +1173,17 @@ function oddsBtn(m, k, label, od){
     '<em>'+label+'</em><b>'+n2(od)+'</b></button>';
 }
 
-/* ---------------- 7. 视图：首页 ---------------- */
-function renderHome(){
+/* 今日焦点：优先进行中，其次最近一场有赔率的未开始比赛，最后才回退到最近结束的比赛 */
+function focusMatch(){
   var live = MATCHES.filter(function(m){ return m.st === 'live'; });
   var up = MATCHES.filter(function(m){ return m.st === 'up'; });
-  var focus = live[0] || MATCHES[0];
-  var filtered = state.league === 'all' ? MATCHES : MATCHES.filter(function(m){ return m.lg === state.league; });
-
-  var html = '<main><div class="wrap">';
-
-  /* hero 焦点 */
-  html += '<section class="hero"><div class="stripes"></div><div class="ringc"></div>'+
+  var ready = up.filter(function(m){ return m.o && m.o.h != null && m.o.d != null && m.o.a != null; })[0];
+  var ended = MATCHES.filter(function(m){ return isEnded(m); });
+  return live[0] || ready || up[0] || ended[ended.length - 1] || MATCHES[0];
+}
+function focusHtml(focus){
+  if(!focus) return '';
+  return '<section class="hero"><div class="stripes"></div><div class="ringc"></div>'+
     '<div class="hero-l"><div class="hero-top"><span class="pill pill-green">◆ '+L('今日焦点','MATCH OF THE DAY')+'</span>'+
     '<span>'+lgName(focus.lg)+'</span><span>·</span><span>'+fmtTime(focus)+'</span>'+
     (focus.st === 'live' ? '<span class="pill-live"><i></i>'+liveText(focus)+'</span>' : (focus.st === 'ft' || focus.st === 'finished' ? '<span class="pill">'+L('已结束','Full time')+'</span>' : (focus.closed ? '<span class="pill" style="color:#FFC14D">'+L('已封彩','Closed')+'</span>' : '<span class="pill">'+L('未开始','Upcoming')+'</span>')))+
@@ -1177,6 +1201,18 @@ function renderHome(){
     '<div class="hero-foot"><div class="meta"><span>📍 '+focus.venue+'</span><span>'+L('主裁','Ref')+' '+focus.ref+'</span></div>'+
       '<button class="btn btn-p" data-act="detail" data-id="'+focus.id+'">'+L('进入赛事中心','Match centre')+' ›</button></div></div>'+
     '</section>';
+}
+
+/* ---------------- 7. 视图：首页 ---------------- */
+function renderHome(){
+  var live = MATCHES.filter(function(m){ return m.st === 'live'; });
+  var up = MATCHES.filter(function(m){ return m.st === 'up'; });
+  var filtered = state.league === 'all' ? MATCHES : MATCHES.filter(function(m){ return m.lg === state.league; });
+
+  var html = '<main><div class="wrap">';
+
+  /* hero 焦点 */
+  html += '<div id="focusHero">'+focusHtml(focusMatch())+'</div>';
 
   /* 赛事分类 */
   html += '<div class="sec"><div class="chips">';
@@ -2306,6 +2342,7 @@ function go(name, id){
   if(location.hash.slice(1) !== h){ location.hash = h; }
   window.scrollTo(0, 0);
   render();
+  if(name === 'home') refreshFocus(true);
 }
 
 /* ---------------- 19. 事件 ---------------- */
