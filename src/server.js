@@ -784,8 +784,10 @@ app.post('/api/bets', requirePlayer, async (req, res, next) => {
     if (!ticket || !Array.isArray(items) || !items.length) {
       return res.status(400).json({ error: '投注单格式不正确' });
     }
+    if (items.length > 8) return res.status(400).json({ error: '串关最多选择 8 场赛事' });
     const amount = Math.round(Number(stake) * 100) / 100;
     if (!(amount > 0)) return res.status(400).json({ error: '投注金额不正确' });
+    if (amount > 100000) return res.status(400).json({ error: '单注最高投注 100,000 积分' });
     const uid = req.player.uid;
     const balance = req.player.balance;
     if (amount > balance) return res.status(400).json({ error: '积分不足，请联系平台管理员充值' });

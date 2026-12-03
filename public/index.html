@@ -1054,13 +1054,19 @@ function parlayPct(n){
   var v = Number((PARLAY.bonus || {})[String(n)] || 0);
   return v > 0 ? v : 0;
 }
+var MAX_SLIP = 8;
+var MAX_STAKE = 100000;
 function minStake(){ return state.slip.length > 1 ? 1000 : 10000; }
 function stakePresets(){ return state.slip.length > 1 ? [1000,5000,10000,50000,100000] : [10000,50000,100000]; }
-function fixStake(){ if(state.stake < minStake()) state.stake = minStake(); }
+function fixStake(){
+  if(state.stake < minStake()) state.stake = minStake();
+  if(state.stake > MAX_STAKE) state.stake = MAX_STAKE;
+}
 function minStakeTip(){
-  return state.slip.length > 1
+  var base = state.slip.length > 1
     ? L('串关最低投注 1,000 积分','Parlay minimum 1,000 pts')
     : L('单关最低投注 10,000 积分','Single bet minimum 10,000 pts');
+  return base + L(' · 单注最高 100,000 积分',' · Max 100,000 pts per bet');
 }
 function potentialReturn(){
   if(!state.slip.length) return 0;
@@ -1694,7 +1700,7 @@ function renderDetailBar(){
       amts.map(function(a){
         return '<button class="amt" style="height:28px;font-size:11.5px;flex:0 0 auto;padding:0 10px;'+(state.stake===a?'background:rgba(0,200,120,.16);border-color:rgba(0,200,120,.5);color:#5CF5B8;':'')+'" data-act="amt" data-v="'+a+'">'+a+'</button>';
       }).join('')+
-      '<span style="margin-left:auto;font-size:10.5px;color:var(--t3)">'+L('虚拟积分','Virtual pts')+'</span>'+
+      '<span style="margin-left:auto;font-size:10.5px;color:var(--t3)">'+L('单注最高 100,000','Max 100,000')+'</span>'+
     '</div></div></div>';
   return html;
 }
@@ -1742,7 +1748,7 @@ function renderBet(){
       '<div class="amtgrid">'+stakePresets().map(function(a){
         return '<button class="amt '+(state.stake===a?'on':'')+'" data-act="amt" data-v="'+a+'">'+a+'</button>';
       }).join('')+'</div>'+
-      '<input class="amtin" id="stakeInput" type="number" min="'+minStake()+'" placeholder="'+L('自定义金额','Custom amount')+'" value="'+state.stake+'">'+
+      '<input class="amtin" id="stakeInput" type="number" min="'+minStake()+'" max="'+MAX_STAKE+'" placeholder="'+L('自定义金额','Custom amount')+'" value="'+state.stake+'">'+
       '<div style="font-size:10.5px;color:var(--t3);margin-top:7px">'+L('可用余额','Available')+'：<span style="color:#00C878;font-family:Barlow">'+money(state.balance)+'</span> '+L('积分','pts')+' · '+minStakeTip()+'</div></div>';
 
     html += '<div class="card"><div class="sec-h" style="margin-bottom:6px"><span class="bar"></span><h2 style="font-size:13.5px">'+L('投注信息','Bet summary')+'</h2></div>'+betSummaryHtml()+'</div>';
@@ -1970,6 +1976,7 @@ function openWonSheet(){
 function openFaqSheet(){
   var items = [
     [L('怎么开始投注？','How do I bet?'), L('注册登录后，在比赛详情里选玩法，加入投注单，输入积分金额确认投注。未登录不能投注。','Sign up, pick a market, add to slip, then confirm with points. You must be signed in.')],
+    [L('串关和投注金额有限制吗？','Parlay and stake limits'), L('串关最多 8 场（8串1）；单注最高 100,000 积分。最低投注：单关 10,000 积分，串关 1,000 积分。','Up to 8 legs (8-fold); maximum 100,000 pts per bet. Minimum: 10,000 pts for a single, 1,000 pts for a parlay.')],
     [L('积分从哪里来？','Where do points come from?'), L('注册不再赠送积分，账户初始余额为 0；需要投注请点「申请充值」联系平台管理员，由管理员在后台记账充值。积分不可兑换现金。','New accounts start at 0 points. Use “Top up request” to ask an admin, who credits points from the console. Points are not cashable.')],
     [L('中奖什么时候到账？','When is a win paid?'), L('赛事结束后，管理员在后台把状态改为「已结束」并填好最终比分，系统会立刻按比分结算所有注单：中奖的注单奖金直接打到余额并生成「中奖派奖」流水，未中的注单标记为未中奖。串关需要所有场次都中才算中奖。可在「我的 → 中奖记录」点开每张注单查看明细。','After admins enter the final score, tickets settle automatically: winners are credited and logged, losers are marked lost. Parlays need every leg to win. See “Me → Winnings” for details.')],
     [L('比分与结算范围','Score & settlement scope'), L('✅ 所有玩法结算，只统计全场 90 分钟常规时间 + 裁判给出的伤停补时。<br>❌ 加时赛（上下半场各 15 分钟）、点球大战全部不算，里面的进球、胜负都不计入结算。','✅ All markets settle on 90 minutes of regulation time plus referee stoppage time.<br>❌ Extra time (two 15-minute halves) and penalty shoot-outs do not count — goals or results from them are excluded from settlement.')],
@@ -2105,7 +2112,7 @@ function togglePick(mid, mk, pk){
     toast(L('已取消选择','Selection removed'));
   }else{
     state.slip = state.slip.filter(function(s){ return s.mid !== mid; });
-    if(state.slip.length >= 10){ toast(L('最多选择 10 场赛事','Up to 10 selections')); return; }
+    if(state.slip.length >= MAX_SLIP){ toast(L('串关最多选择 8 场赛事','Up to 8 selections')); return; }
     state.slip.push({mid:mid, mk:mk, pk:pk, od:p.od});
     toast(L('已加入投注单','Added to bet slip'));
   }
@@ -2135,7 +2142,7 @@ function openBetSheet(){
       '<div class="amtgrid">'+stakePresets().map(function(a){
         return '<button class="amt '+(state.stake===a?'on':'')+'" data-act="amt" data-v="'+a+'">'+a+'</button>';
       }).join('')+'</div>'+
-      '<input class="amtin" id="stakeInput" type="number" min="'+minStake()+'" value="'+state.stake+'" placeholder="'+L('自定义金额','Custom')+'">'+
+      '<input class="amtin" id="stakeInput" type="number" min="'+minStake()+'" max="'+MAX_STAKE+'" value="'+state.stake+'" placeholder="'+L('自定义金额','Custom')+'">'+
       '<div style="margin-top:12px">'+summaryHtml()+'</div>'+
     '</div>'+
     '<div class="sheet-f"><button class="btn btn-p btn-lg" style="width:100%" data-act="confirmSheet">'+L('确认投注','Confirm bet')+'</button>'+
@@ -2148,6 +2155,7 @@ function openConfirmSheet(){
   if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
   if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
   if(state.stake < minStake()){ toast(minStakeTip()); return; }
+  if(state.stake > MAX_STAKE){ toast(L('单注最高 100,000 积分','Max 100,000 pts per bet')); return; }
   if(state.stake > state.balance){ toast(L('积分不足，请先充值积分','Not enough points — please top up')); return; }
   var items = state.slip.map(function(s){
     var m = matchById(s.mid), mk = marketsFor(m)[s.mk], p = null;
@@ -2182,6 +2190,7 @@ function placeBet(){
   if(!state.slip.length){ toast(L('投注单为空','Bet slip empty')); return; }
   if(state.stake <= 0){ toast(L('请输入有效的投注金额','Enter a valid stake')); return; }
   if(state.stake < minStake()){ toast(minStakeTip()); return; }
+  if(state.stake > MAX_STAKE){ toast(L('单注最高 100,000 积分','Max 100,000 pts per bet')); return; }
   if(state.stake > state.balance){ toast(L('积分不足，请先充值积分','Not enough points — please top up')); return; }
   var closedSel = state.slip.some(function(s){ var mm = matchById(s.mid); return mm && mm.closed && (mm.st === 'up' || mm.st === 'live'); });
   if(closedSel){ toast(L('投注单里有已封彩的比赛，请移除后再投注','Your slip contains a closed match — remove it first')); return; }
@@ -2439,6 +2448,7 @@ document.addEventListener('click', function(e){
 document.addEventListener('input', function(e){
   if(e.target && e.target.id === 'stakeInput'){
     var v = Math.floor(+e.target.value || 0);
+    if(v > MAX_STAKE){ v = MAX_STAKE; e.target.value = String(MAX_STAKE); }
     state.stake = v < 0 ? 0 : v;
     updateSummary();
   }
