@@ -466,6 +466,8 @@ input.amtin:focus{border-color:rgba(0,200,120,.5)}
   .hact .btn-p{display:none}
   .hact .m-login{display:inline-flex}
   .lang{padding:0 9px;font-size:11px}
+  /* 手机版下注板是 fixed 贴在底部，给页面留出和板子等高的滚动空间，避免挡住最后一块赔率 */
+  main{padding-bottom:calc(var(--nav-h) + 112px + env(safe-area-inset-bottom))}
 }
 @media (max-width:900px){
   .admin{grid-template-columns:1fr}
