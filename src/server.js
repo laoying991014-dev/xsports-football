@@ -1245,6 +1245,32 @@ app.post('/api/admin/users/:uid/balance', requireAdmin, async (req, res, next) =
   } catch (e) { next(e); }
 });
 
+app.post('/api/admin/users/:uid/password', requireAdmin, async (req, res, next) => {
+  try {
+    const pwd = String((req.body || {}).password || '');
+    if (pwd.length < 6) return res.status(400).json({ error: '新密码至少 6 位' });
+    if (pwd.length > 64) return res.status(400).json({ error: '新密码不能超过 64 位' });
+    const { rows } = await pool.query('select uid, username, phone from users where uid = $1', [req.params.uid]);
+    if (!rows.length) return res.status(404).json({ error: '用户不存在' });
+    const u = rows[0];
+    /* 改密后清空会话编号，该用户其他设备上的登录立即失效，需用新密码重新登录 */
+    await pool.query('update users set pass_hash = $2, sess = null where uid = $1', [req.params.uid, hashPassword(pwd)]);
+    /* 后台手工开户的账号可能没有登录名：有手机号时用手机号作为登录账号，改完密码即可直接登录 */
+    let username = String(u.username || '').trim();
+    if (!username && String(u.phone || '').trim()) {
+      const phone = String(u.phone).trim();
+      try {
+        const dup = await pool.query('select 1 from users where lower(username) = lower($1) and uid <> $2', [phone, req.params.uid]);
+        if (!dup.rowCount) {
+          await pool.query('update users set username = $2 where uid = $1', [req.params.uid, phone]);
+          username = phone;
+        }
+      } catch (e) { /* 登录名写入失败不影响改密结果 */ }
+    }
+    res.json({ ok: true, uid: req.params.uid, username });
+  } catch (e) { next(e); }
+});
+
 app.delete('/api/admin/users/:uid', requireAdmin, async (req, res, next) => {
   try {
     const { rowCount } = await pool.query('delete from users where uid = $1', [req.params.uid]);

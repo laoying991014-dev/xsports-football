@@ -299,6 +299,7 @@ function usersView(){
       '<td class="muted">' + esc(dt(u.lastBet || u.createdAt)) + '</td>' +
       '<td><button class="btn btn-p btn-s" data-amt>充值/扣减</button> ' +
         '<button class="btn btn-o btn-s" data-uledger>账单</button> ' +
+        '<button class="btn btn-o btn-s" data-upwd>改密码</button> ' +
         '<button class="btn btn-o btn-s" data-uedit>编辑</button> ' +
         '<button class="btn btn-d btn-s" data-udel>删除</button></td></tr>';
   }).join('');
@@ -667,6 +668,41 @@ function openUserModal(u){
   };
 }
 
+function openPasswordModal(u){
+  var html = '<div class="overlay"><div class="modal" style="max-width:440px">' +
+    '<div class="modal-hd"><b>修改登录密码 · ' + esc(u.uid) + '</b><div class="sp"></div><button class="btn btn-o btn-s" data-closebtn>关闭</button></div>' +
+    '<div class="modal-bd">' +
+      '<div class="hint" style="margin-bottom:12px;line-height:1.7">用户：<b>' + esc(u.name || '—') + '</b>' +
+        (u.phone ? ' · 登录账号 ' + esc(u.phone) : '') + '<br>保存后该用户所有设备立即下线，需用新密码重新登录。</div>' +
+      '<div class="field"><label>新密码</label><input id="pNew" type="text" autocomplete="new-password" placeholder="至少 6 位"></div>' +
+      '<div class="field"><label>确认新密码</label><input id="pNew2" type="text" autocomplete="new-password" placeholder="再输入一次"></div>' +
+      '<div class="err" id="pErr"></div>' +
+    '</div>' +
+    '<div class="modal-ft"><button class="btn btn-o" data-closebtn>取消</button>' +
+    '<button class="btn btn-p" id="pSave">保存新密码</button></div></div></div>';
+  document.getElementById('modal-root').innerHTML = html;
+  bindOverlay();
+  document.getElementById('pSave').onclick = function(){
+    var a = document.getElementById('pNew').value;
+    var b = document.getElementById('pNew2').value;
+    var err = document.getElementById('pErr');
+    if(a.length < 6){ err.textContent = '新密码至少 6 位'; return; }
+    if(a !== b){ err.textContent = '两次输入的密码不一致'; return; }
+    var btn = this;
+    btn.disabled = true; btn.textContent = '保存中…';
+    api('/api/admin/users/' + encodeURIComponent(u.uid) + '/password', {
+      method:'POST', body: JSON.stringify({password: a})
+    }).then(function(){
+      closeModal();
+      alert('密码已修改：' + u.uid + (u.phone ? '（' + u.phone + '）' : '') + '\n新密码：' + a);
+      loadUsers();
+    }).catch(function(e){
+      btn.disabled = false; btn.textContent = '保存新密码';
+      err.textContent = e.message;
+    });
+  };
+}
+
 function openAmountModal(u){
   var html = '<div class="overlay"><div class="modal" style="max-width:480px">' +
     '<div class="modal-hd"><b>充值 / 扣减 · ' + esc(u.uid) + '</b><div class="sp"></div><button class="btn btn-o btn-s" data-closebtn>关闭</button></div>' +
@@ -953,6 +989,13 @@ function bind(){
       var uid = btn.closest('tr').getAttribute('data-uid');
       var u = state.users.filter(function(x){ return x.uid === uid; })[0];
       if(u) openUserModal(u);
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-upwd]'), function(btn){
+    btn.onclick = function(){
+      var uid = btn.closest('tr').getAttribute('data-uid');
+      var u = state.users.filter(function(x){ return x.uid === uid; })[0];
+      if(u) openPasswordModal(u);
     };
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-udel]'), function(btn){
