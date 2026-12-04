@@ -352,6 +352,30 @@ app.get('/api/health', async (req, res) => {
 });
 
 /* GitHub Actions 每 5 分钟调用：推进比赛状态 + 保活 + 按 10 分钟节流同步竞彩赛果并结算 */
+/* 已结束赛事只保留最近 3 天：前台不再返回更早的已结束场次，
+   同时定时清理更早、且没有被任何注单引用的比赛记录（有注单引用的保留，保证历史注单能显示队名） */
+const FINISHED_KEEP_DAYS = 3;
+function bjDayOffset(days) {
+  return new Date(Date.now() + BJ_OFFSET_MS - days * 86400000).toISOString().slice(0, 10);
+}
+async function pruneOldMatches() {
+  const cutoff = bjDayOffset(FINISHED_KEEP_DAYS - 1); // 今天是第 1 天，往前保留 2 天
+  const del = await pool.query(
+    `delete from matches m
+      where m.st in ('ft', 'finished')
+        and coalesce(m.day, '') < $1
+        and not exists (
+          select 1 from bets b where b.items @> jsonb_build_array(jsonb_build_object('mid', m.id))
+        )
+      returning m.id`,
+    [cutoff]
+  );
+  if (del.rowCount) {
+    await pool.query('delete from follows where mid = any($1::text[])', [del.rows.map((r) => r.id)]);
+  }
+  return { cutoff, removed: del.rowCount };
+}
+
 app.get('/api/cron/tick', async (req, res) => {
   try {
     await pool.query('select 1');
@@ -360,10 +384,12 @@ app.get('/api/cron/tick', async (req, res) => {
   }
   let phase = 0;
   try { phase = await autoAdvanceMatches(); } catch (e) { /* 忽略单次失败 */ }
+  let pruned = null;
+  try { pruned = await pruneOldMatches(); } catch (e) { pruned = { error: e.message }; }
   const triggered = await maybeSyncJcResults(10 * 60 * 1000);
   let daily = null;
   try { daily = await maybeDailySync(); } catch (e) { daily = { status: 'error', error: e.message }; }
-  res.json({ ok: true, db: 'up', phase, sync: triggered ? 'triggered' : 'skipped', daily, time: new Date().toISOString() });
+  res.json({ ok: true, db: 'up', phase, pruned, sync: triggered ? 'triggered' : 'skipped', daily, time: new Date().toISOString() });
 });
 
 /* 免费实例会休眠，靠 GitHub Actions 每 5 分钟请求 /api/cron/tick；
@@ -437,7 +463,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
   try {
     const [teams, matches, news, leagues, parlay, statsRow, supportRow] = await Promise.all([
       pool.query('select * from teams order by id'),
-      pool.query('select * from matches where hidden is not true order by day, time'),
+      pool.query('select * from matches where hidden is not true and not (st in (\'ft\', \'finished\') and coalesce(day, \'\') < $1) order by day, time', [bjDayOffset(FINISHED_KEEP_DAYS - 1)]),
       pool.query('select * from news order by id'),
       pool.query('select value from settings where key = $1', ['leagues']),
       pool.query('select value from settings where key = $1', ['parlay']),
