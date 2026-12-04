@@ -266,18 +266,21 @@ function betSummaryView(){
   }).join('');
   return '<div class="card">' +
     '<div class="card-hd"><b>今日庄家盈亏</b><div class="sp"></div><span class="muted" style="font-size:11.5px">' + esc(d.day) + ' · 北京时间当天赛事</span></div>' +
-    '<div style="padding:16px 16px 4px;display:flex;gap:30px;flex-wrap:wrap;align-items:flex-end">' +
-      '<div><div class="muted" style="font-size:12px">今日庄家' + (win ? '盈利' : '亏损') + '</div>' +
+    '<div style="padding:18px 16px 6px;display:flex;gap:0;flex-wrap:wrap;align-items:flex-start">' +
+      '<div style="min-width:190px;padding-right:28px"><div class="muted" style="font-size:12px">今日庄家' + (win ? '盈利' : '亏损') + '</div>' +
         '<div class="' + (win ? 'pos' : 'neg') + '" style="font-size:32px;font-weight:800;line-height:1.15">' + (profit > 0 ? '+' : '') + fmt(Math.round(profit)) + '</div>' +
         '<div class="muted" style="font-size:11.5px">已结算 ' + fmt(t.settledBets || 0) + ' 注</div></div>' +
-      '<div><div class="muted" style="font-size:12px">今日总投注</div><div style="font-size:19px;font-weight:700">' + fmt(Math.round(t.stake || 0)) + '</div>' +
+      '<div style="min-width:150px;padding:0 28px;border-left:1px solid rgba(42,53,70,.8)"><div class="muted" style="font-size:12px">今日总投注</div>' +
+        '<div style="font-size:20px;font-weight:700;margin-top:6px">' + fmt(Math.round(t.stake || 0)) + '</div>' +
         '<div class="muted" style="font-size:11.5px">' + (t.tickets || 0) + ' 笔 · ' + (t.matches || 0) + ' 场</div></div>' +
-      '<div><div class="muted" style="font-size:12px">已结算投注 / 已派奖</div><div style="font-size:19px;font-weight:700">' + fmt(Math.round(t.settledStake || 0)) + ' / <span class="neg">' + fmt(Math.round(t.paid || 0)) + '</span></div></div>' +
-      '<div><div class="muted" style="font-size:12px">待结算投注</div><div style="font-size:19px;font-weight:700">' + fmt(Math.round(t.pendingStake || 0)) + '</div>' +
+      '<div style="min-width:170px;padding:0 28px;border-left:1px solid rgba(42,53,70,.8)"><div class="muted" style="font-size:12px">已结算投注 / 已派奖</div>' +
+        '<div style="font-size:20px;font-weight:700;margin-top:6px">' + fmt(Math.round(t.settledStake || 0)) + ' / <span class="neg">' + fmt(Math.round(t.paid || 0)) + '</span></div></div>' +
+      '<div style="min-width:150px;padding:0 28px;border-left:1px solid rgba(42,53,70,.8)"><div class="muted" style="font-size:12px">待结算投注</div>' +
+        '<div style="font-size:20px;font-weight:700;margin-top:6px">' + fmt(Math.round(t.pendingStake || 0)) + '</div>' +
         '<div class="muted" style="font-size:11.5px">未结束场次的注单</div></div>' +
     '</div>' +
     (rows
-      ? '<div style="max-height:40vh;overflow:auto;margin-top:6px"><table><thead><tr><th>比赛</th><th>主队投注</th><th>平局投注</th><th>客队投注</th><th>总投注</th><th>当前赔率</th><th>庄家盈亏</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      ? '<div style="max-height:40vh;overflow:auto;margin-top:10px"><table style="min-width:820px"><thead><tr><th>比赛</th><th>主队投注</th><th>平局投注</th><th>客队投注</th><th>总投注</th><th>当前赔率</th><th>庄家盈亏</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       : '<div class="muted" style="padding:18px 16px 22px;font-size:12.5px">今天还没有投注</div>') +
     '<div class="muted" style="font-size:11px;padding:9px 14px;line-height:1.6">只统计今天（北京时间）开赛的场次；盈亏 = 已结算投注 − 已派奖，正数为庄家盈利、负数为庄家亏损。串关注单按腿数均摊；未结束场次显示“主胜 / 平 / 客胜”三种结果的理论盈亏。</div></div>';
 }
