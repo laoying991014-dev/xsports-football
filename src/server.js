@@ -814,8 +814,7 @@ app.post('/api/bets', requirePlayer, async (req, res, next) => {
     if (!(amount > 0)) return res.status(400).json({ error: '投注金额不正确' });
     if (amount > 100000) return res.status(400).json({ error: '单注最高投注 100,000 积分' });
     const uid = req.player.uid;
-    const balance = req.player.balance;
-    if (amount > balance) return res.status(400).json({ error: '积分不足，请联系平台管理员充值' });
+    if (amount > req.player.balance) return res.status(400).json({ error: '积分不足，请联系平台管理员充值' });
     const cfg = await getSetting('parlay');
     const resolved = await resolveOdds(items);
     if (resolved === 'ended') return res.status(400).json({ error: '该赛事已结束，无法投注' });
@@ -827,15 +826,47 @@ app.post('/api/bets', requirePlayer, async (req, res, next) => {
     }
     const retNum = computeReturn(amount, resolved, cfg);
     if (retNum === null) return res.status(400).json({ error: '赔率数据异常，请刷新页面后重试' });
-    const ins = await pool.query(
-      `insert into bets(ticket,client,items,stake,ret,status) values($1,$2,$3,$4,$5,'pending')
-       on conflict (ticket) do nothing returning id`,
-      [String(ticket).slice(0, 40), uid, JSON.stringify(resolved), amount, retNum]
-    );
-    if (!ins.rowCount) return res.json({ ok: true, ticket, balance, duplicated: true });
-    const upd = await pool.query('update users set balance = balance - $2, last_seen = now() where uid = $1 returning balance', [uid, amount]);
-    const after = Number(upd.rows[0].balance);
-    await writeLedger(uid, 'bet', -amount, after, String(ticket).slice(0, 40), '投注扣款');
+
+    // 事务内先原子扣款（余额不足即失败），再落注单，避免并发下超扣或白下单
+    const client = await pool.connect();
+    let after = null;
+    let duplicated = false;
+    try {
+      await client.query('begin');
+      const upd = await client.query(
+        'update users set balance = balance - $2, last_seen = now() where uid = $1 and balance >= $2 returning balance',
+        [uid, amount]
+      );
+      if (!upd.rowCount) {
+        await client.query('rollback');
+        return res.status(400).json({ error: '积分不足，请联系平台管理员充值' });
+      }
+      const ins = await client.query(
+        `insert into bets(ticket,client,items,stake,ret,status) values($1,$2,$3,$4,$5,'pending')
+         on conflict (ticket) do nothing returning id`,
+        [String(ticket).slice(0, 40), uid, JSON.stringify(resolved), amount, retNum]
+      );
+      if (!ins.rowCount) {
+        await client.query('rollback');
+        duplicated = true;
+      } else {
+        after = Number(upd.rows[0].balance);
+        await client.query(
+          'insert into ledger(uid,kind,amount,balance,ref,remark) values($1,$2,$3,$4,$5,$6)',
+          [uid, 'bet', -amount, after, String(ticket).slice(0, 40), '投注扣款']
+        );
+        await client.query('commit');
+      }
+    } catch (e) {
+      try { await client.query('rollback'); } catch (_) {}
+      throw e;
+    } finally {
+      client.release();
+    }
+    if (duplicated) {
+      const cur = await pool.query('select balance from users where uid = $1', [uid]);
+      return res.json({ ok: true, ticket, balance: cur.rows.length ? Number(cur.rows[0].balance) : req.player.balance, duplicated: true });
+    }
     res.json({ ok: true, ticket, balance: after, ret: retNum });
   } catch (e) { next(e); }
 });
