@@ -510,7 +510,8 @@ function openParlayModal(){
           '<label class="sww"><input type="checkbox" id="pbOn"' + (enabled ? ' checked' : '') + '><b></b></label></div>' +
         '<div class="row2">' + row(2) + row(3) + '</div>' +
         '<div class="row2">' + row(4) + row(5) + '</div>' +
-        '<div class="row2">' + row(6) + '</div>' +
+        '<div class="row2">' + row(6) + row(7) + '</div>' +
+        '<div class="row2">' + row(8) + '</div>' +
         '<div id="pbPreview" class="hint" style="margin-top:6px;line-height:1.7"></div>' +
         '<div class="err" id="pbErr"></div>' +
       '</div>' +
@@ -528,7 +529,7 @@ function openParlayModal(){
         '示例：' + n + ' 串 1，三场赔率均 2.00，投 ' + stake + ' 分 → 基础 ' + fmt(base) +
         (on && pct > 0 ? '，加成 ' + pct + '% → 返还 ' + fmt(Math.round(paid)) : '，加成未启用 → 返还 ' + fmt(Math.round(base)));
     }
-    [2,3,4,5,6].forEach(function(n){ var el = document.getElementById('pb' + n); if(el) el.oninput = preview; });
+    [2,3,4,5,6,7,8].forEach(function(n){ var el = document.getElementById('pb' + n); if(el) el.oninput = preview; });
     document.getElementById('pbOn').onchange = preview;
     preview();
     document.getElementById('pbSave').onclick = function(){
