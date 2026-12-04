@@ -839,6 +839,15 @@ function dayLabel(d){
   return L('待定','TBD');
 }
 
+/* 卡片上显示比赛当天日期：12月04日 */
+function mdLabel(d){
+  var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+  if(!iso) return '';
+  var mm = String(+iso[2]);
+  var dd = iso[3];
+  return L(mm + '月' + dd + '日', mm + '/' + dd);
+}
+
 function fmtTime(m){
   if(m.st === 'up') return dayLabel(m.day) + ' ' + m.time;
   return m.time;
@@ -1127,7 +1136,7 @@ function matchCard(m, opts){
   }
   return '<div class="mcard" data-act="detail" data-id="'+m.id+'">'+
     '<div class="mc-top">'+
-      '<span class="mc-lg"><i></i>'+lgName(m.lg)+(m.jc? ' <b style="font-weight:600;color:#9FB0C8;letter-spacing:.02em">'+m.jc+'</b>':'')+'</span>'+
+      '<span class="mc-lg"><i></i>'+lgName(m.lg)+(m.day? ' <b style="font-weight:600;color:#9FB0C8;letter-spacing:.02em">'+mdLabel(m.day)+'</b>':'')+'</span>'+
       '<span>'+fmtTime(m)+'</span>'+
       '<span class="st"><span class="state '+stateClass(m)+'">'+(m.st==='live'?'<i style="display:inline-block;width:5px;height:5px;border-radius:50%;background:#FF4D5E;vertical-align:1px;margin-right:4px"></i>':'')+stateLabel(m)+'</span></span>'+
     '</div>'+
