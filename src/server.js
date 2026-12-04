@@ -1092,16 +1092,28 @@ app.get('/api/admin/bets', requireAdmin, async (req, res, next) => {
 /* 各场资金分布与庄家盈亏：主/平/客投注额、当前赔率、已结算实际盈亏或胜平负三种结果的理论盈亏 */
 app.get('/api/admin/bet-summary', requireAdmin, async (req, res, next) => {
   try {
+    /* scope=today：只统计北京时间当天开赛的场次，返回 {day, totals, matches} */
+    const isToday = String(req.query.scope || '') === 'today';
+    let day = null;
+    if (isToday) {
+      const d = await pool.query(`select to_char(now() at time zone 'Asia/Shanghai','YYYY-MM-DD') as d`);
+      day = d.rows[0].d;
+    }
     const { rows: bets } = await pool.query(
-      `select ticket, client, items, stake, ret, status from bets
-       where created_at > now() - interval '30 days' order by id desc limit 5000`
+      isToday
+        ? `select ticket, client, items, stake, ret, status from bets
+           where created_at > now() - interval '5 days' order by id desc limit 8000`
+        : `select ticket, client, items, stake, ret, status from bets
+           where created_at > now() - interval '30 days' order by id desc limit 5000`
     );
     const mids = new Set();
     for (const b of bets) for (const it of b.items || []) if (it && it.mid) mids.add(String(it.mid));
-    if (!mids.size) return res.json([]);
+    if (!mids.size) return res.json(isToday ? { day, totals: { stake: 0, settledStake: 0, paid: 0, profit: 0, pendingStake: 0, tickets: 0, settledBets: 0, matches: 0 }, matches: [] } : []);
     const { rows: ms } = await pool.query(
-      `select id, lg, h, a, day, time, st, sc_h, sc_a, odds from matches where id = any($1::text[])`,
-      [Array.from(mids)]
+      isToday
+        ? `select id, lg, h, a, day, time, st, sc_h, sc_a, odds from matches where id = any($1::text[]) and day = $2`
+        : `select id, lg, h, a, day, time, st, sc_h, sc_a, odds from matches where id = any($1::text[])`,
+      isToday ? [Array.from(mids), day] : [Array.from(mids)]
     );
     const map = new Map(ms.map((m) => [String(m.id), m]));
     const agg = new Map();
@@ -1150,7 +1162,31 @@ app.get('/api/admin/bet-summary', requireAdmin, async (req, res, next) => {
       });
     }
     out.sort((x, y) => String(x.day || '').localeCompare(String(y.day || '')) || String(x.time || '').localeCompare(String(y.time || '')));
-    res.json(out);
+    if (!isToday) return res.json(out);
+
+    /* 今日合计：已结算盈亏 = 已结算投注 − 已派奖（正=庄家盈利，负=庄家亏损） */
+    const totals = { stake: 0, settledStake: 0, paid: 0, profit: 0, pendingStake: 0, tickets: 0, settledBets: 0, matches: out.length };
+    const seenTickets = new Set();
+    for (const b of bets) {
+      const items = b.items || [];
+      if (!items.length || seenTickets.has(String(b.ticket))) continue;
+      const hitCount = items.filter((it) => it && map.has(String(it.mid))).length;
+      if (!hitCount) continue;
+      seenTickets.add(String(b.ticket));
+      const share = Number(b.stake) / items.length;
+      totals.stake += share * hitCount;
+      if (b.status === 'won' || b.status === 'lost') {
+        totals.settledStake += share * hitCount;
+        totals.settledBets += 1;
+        totals.paid += b.status === 'won' ? Number(b.ret) / items.length * hitCount : 0;
+      } else {
+        totals.pendingStake += share * hitCount;
+      }
+    }
+    totals.tickets = seenTickets.size;
+    totals.profit = Math.round((totals.settledStake - totals.paid) * 100) / 100;
+    for (const k of ['stake', 'settledStake', 'paid', 'pendingStake']) totals[k] = Math.round(totals[k] * 100) / 100;
+    res.json({ day, totals, matches: out });
   } catch (e) { next(e); }
 });
 
