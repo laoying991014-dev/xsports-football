@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#10151D">
 <title>休闲体育 · 足球赛事数据平台</title>
-<link rel="icon" type="image/png" href="/logo.png?v=1">
-<link rel="apple-touch-icon" href="/logo.png?v=1">
+<link rel="icon" type="image/png" href="/logo.png?v=2">
+<link rel="apple-touch-icon" href="/logo.png?v=2">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Barlow:wght@500;600;700&display=swap">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -36,12 +36,11 @@ main{padding:14px 0 calc(var(--nav-h) + 40px)}
 .header{position:sticky;top:0;z-index:80;background:rgba(11,15,22,.82);
   -webkit-backdrop-filter:saturate(150%) blur(16px);backdrop-filter:saturate(150%) blur(16px);border-bottom:1px solid var(--line)}
 .hd{display:flex;align-items:center;gap:12px;height:60px}
-.logo{display:flex;align-items:center;gap:9px;flex:0 0 auto}
-.logo .mark{width:58px;height:44px;border-radius:10px;background:#fff;overflow:hidden;
-  display:grid;place-items:center;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.logo{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.logo .mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 auto}
 .logo .mark img{width:100%;height:100%;object-fit:contain;display:block}
-.logo b{font-size:17px;font-weight:900;letter-spacing:.08em;display:block;line-height:1.15}
-.logo .tl{font-size:9px;color:var(--t3);letter-spacing:.26em;display:block;margin-top:1px}
+.logo b{font-size:18px;font-weight:900;letter-spacing:.05em;display:block;line-height:1.1}
+.logo .tl{font-size:8.5px;color:var(--t3);letter-spacing:.2em;display:block;margin-top:2px;font-weight:600}
 .hnav{display:none;align-items:center;gap:2px}
 .hnav a{padding:7px 12px;border-radius:9px;color:var(--t2);font-size:13.5px;white-space:nowrap}
 .hnav a.on{color:#fff;background:var(--green-soft)}
@@ -997,10 +996,9 @@ function marketsFor(m){
 
 /* ---------------- 5. 页面骨架 ---------------- */
 function logoMark(size){
-  var h = size || 36;
-  var w = Math.round(h * 1.28);
-  return '<span class="mark" style="width:'+w+'px;height:'+h+'px">'+
-    '<img src="/logo.png?v=1" alt="休闲体育" draggable="false"></span>';
+  var h = size || 42;
+  return '<span class="mark" style="width:'+h+'px;height:'+h+'px">'+
+    '<img src="/logo.png?v=2" alt="休闲体育" draggable="false"></span>';
 }
 
 function navItems(){
@@ -1017,8 +1015,8 @@ function renderHeader(){
   var r = state.route.name;
   var onHome = r === 'home';
   return '<header class="header"><div class="wrap"><div class="hd">'+
-    '<a class="logo" href="#home" data-act="go" data-to="home">'+logoMark(44)+
-      '<span><b>'+L('休闲体育','LEISURE SPORTS')+'</b><span class="tl">'+L('足球赛事平台','FOOTBALL DATA')+'</span></span></a>'+
+    '<a class="logo" href="#home" data-act="go" data-to="home">'+logoMark(42)+
+      '<span><b>'+L('休闲体育','XIUXIAN SPORTS')+'</b><span class="tl">'+L('XIUXIAN SPORTS','FOOTBALL DATA')+'</span></span></a>'+
     '<nav class="hnav">'+
       '<a href="#home" data-act="go" data-to="home" class="'+(r==='home'?'on':'')+'">'+L('首页','Home')+'</a>'+
       '<a href="#matches" data-act="go" data-to="matches" class="'+(r==='matches'?'on':'')+'">'+L('足球赛事','Matches')+'</a>'+
