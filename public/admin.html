@@ -137,10 +137,13 @@ function header(){
 
 function kpis(){
   var s = state.stats || {};
+  var hp = Number(s.houseProfit || 0);
+  var hpTxt = '<span class="' + (hp >= 0 ? 'pos' : 'neg') + '">' + (hp > 0 ? '+' : '') + fmt(Math.round(hp)) + '</span>';
   return '<div class="grid">' + kpi('赛事总数', fmt(s.matches)) + kpi('进行中', fmt(s.live)) +
     kpi('投注单数', fmt(s.bets)) + kpi('累计虚拟投注', fmt(s.stake)) +
     kpi('用户数', fmt(s.users)) + kpi('用户余额合计', fmt(s.userBalance)) +
-    kpi('充值总额', fmt(s.recharge)) + kpi('派奖总额', fmt(s.payout)) + '</div>';
+    kpi('充值总额', fmt(s.recharge)) + kpi('派奖总额', fmt(s.payout)) +
+    kpi('庄家盈利总额', hpTxt) + '</div>';
 }
 function kpi(k, v){ return '<div class="kpi"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
 

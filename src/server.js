@@ -909,7 +909,7 @@ app.get('/api/admin/session', (req, res) => {
 
 app.get('/api/admin/stats', requireAdmin, async (req, res, next) => {
   try {
-    const [m, b, t, n, u, l] = await Promise.all([
+    const [m, b, t, n, u, l, hp] = await Promise.all([
       pool.query('select count(*) filter (where hidden is not true)::int as n, count(*) filter (where st = $1 and hidden is not true)::int as live from matches', ['live']),
       pool.query('select count(*)::int as n, coalesce(sum(stake),0)::numeric as stake from bets'),
       pool.query('select count(*)::int as n from teams'),
@@ -921,7 +921,13 @@ app.get('/api/admin/stats', requireAdmin, async (req, res, next) => {
           coalesce(sum(amount) filter (where kind in ('payout','refund')),0)::numeric as payout,
           coalesce(sum(amount),0)::numeric as net
         from ledger`),
+      /* 庄家盈利总额 = 已结算注单的投注额 − 已派奖（正=庄家盈利，负=庄家亏损） */
+      pool.query(`select
+          coalesce(sum(stake) filter (where status in ('won','lost')),0)::numeric as settled_stake,
+          coalesce(sum(ret) filter (where status = 'won'),0)::numeric as paid
+        from bets`),
     ]);
+    const houseProfit = Number(hp.rows[0].settled_stake) - Number(hp.rows[0].paid);
     res.json({
       matches: m.rows[0].n, live: m.rows[0].live,
       bets: b.rows[0].n, stake: Number(b.rows[0].stake),
@@ -929,6 +935,7 @@ app.get('/api/admin/stats', requireAdmin, async (req, res, next) => {
       users: u.rows[0].n, userBalance: Number(u.rows[0].balance),
       recharge: Number(l.rows[0].recharge), betAmount: Number(l.rows[0].bet),
       payout: Number(l.rows[0].payout), net: Number(l.rows[0].net),
+      houseProfit: Math.round(houseProfit * 100) / 100,
     });
   } catch (e) { next(e); }
 });
