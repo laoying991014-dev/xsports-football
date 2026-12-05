@@ -1205,7 +1205,11 @@ function focusHtml(focus){
       (isEnded(focus) ? '<div class="ho-end">'+L('比赛已结束','Match finished')+'</div>'
         : heroOdds(focus,'h',L('主胜','Home'))+heroOdds(focus,'d',L('平局','Draw'))+heroOdds(focus,'a',L('客胜','Away')))+
     '</div>'+
-    '<div class="hero-foot"><div class="meta"><span>📍 '+focus.venue+'</span><span>'+L('主裁','Ref')+' '+focus.ref+'</span></div>'+
+    '<div class="hero-foot"><div class="meta">'+
+      (focus.venue ? '<span>📍 '+esc(focus.venue)+'</span>' : '')+
+      (focus.ref ? '<span>'+L('主裁','Ref')+' '+esc(focus.ref)+'</span>' : '')+
+      (focus.jc ? '<span>'+esc(focus.jc)+'</span>' : '')+
+    '</div>'+
       '<button class="btn btn-p" data-act="detail" data-id="'+focus.id+'">'+L('进入赛事中心','Match centre')+' ›</button></div></div>'+
     '</section>';
 }
