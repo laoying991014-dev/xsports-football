@@ -173,6 +173,18 @@ async function syncJc(pool, opts) {
       if (o.sc && o.g && o.ht) out.oddsFull += 1;
 
       const id = 'jc' + m.matchId;
+
+      // 1) 同一竞彩编号已存在（换库/换源时 id 会变）：直接并到那一条，避免重复
+      const sameJc = await pool.query('select id from matches where jc = $1 and id <> $2 limit 1', [m.lotteryId, id]);
+      if (sameJc.rows.length) {
+        await pool.query(
+          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc_mid = $3, hidden = false where id = $1`,
+          [sameJc.rows[0].id, JSON.stringify(o), String(m.matchId)]);
+        out.merged += 1;
+        continue;
+      }
+
+      // 2) 同一天同一时间同一对阵（来自赔率源）也并过去，并且必须取消隐藏
       const exists = await pool.query(
         `select id, jc from matches where id <> $1 and day = $2
            and abs(extract(epoch from (time::time - $3::time))) <= 2700
@@ -180,17 +192,18 @@ async function syncJc(pool, opts) {
       if (exists.rows.length) {
         const row = exists.rows[0];
         await pool.query(
-          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc = $3, jc_mid = $4 where id = $1`,
+          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc = $3, jc_mid = $4, hidden = false where id = $1`,
           [row.id, JSON.stringify(o), m.lotteryId, String(m.matchId)]);
         out.merged += 1;
         continue;
       }
 
       await pool.query(
-        `insert into matches(id,lg,h,a,st,min,sc_h,sc_a,day,time,venue,ref,odds,jc,jc_mid)
-         values($1,$2,$3,$4,'up',null,null,null,$5,$6,null,null,$7::jsonb,$8,$9)
+        `insert into matches(id,lg,h,a,st,min,sc_h,sc_a,day,time,venue,ref,odds,jc,jc_mid,hidden)
+         values($1,$2,$3,$4,'up',null,null,null,$5,$6,null,null,$7::jsonb,$8,$9,false)
          on conflict (id) do update set lg = excluded.lg, h = excluded.h, a = excluded.a, day = excluded.day,
-           time = excluded.time, odds = coalesce(matches.odds,'{}'::jsonb) || excluded.odds, jc = excluded.jc, jc_mid = excluded.jc_mid`,
+           time = excluded.time, odds = coalesce(matches.odds,'{}'::jsonb) || excluded.odds, jc = excluded.jc,
+           jc_mid = excluded.jc_mid, hidden = false`,
         [id, lg, h, a, day, time, JSON.stringify(o), m.lotteryId, String(m.matchId)]);
       out.upserted += 1;
     } catch (e) {
