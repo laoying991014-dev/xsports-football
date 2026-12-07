@@ -503,6 +503,19 @@ app.get('/api/bootstrap', async (req, res, next) => {
   }
 });
 
+/* ---------------- 历史交锋（真实过往赛果） ---------------- */
+app.get('/api/match/:id/h2h', async (req, res, next) => {
+  try {
+    const m = await pool.query('select * from matches where id = $1', [req.params.id]);
+    if (!m.rows.length) return res.status(404).json({ error: '赛事不存在' });
+    const mm = m.rows[0];
+    const t = await pool.query('select * from teams where id = any($1)', [[mm.h, mm.a]]);
+    const teams = {};
+    for (const x of t.rows) teams[x.id] = x;
+    res.json({ list: h2hFeed.getH2H(mm, teams) });
+  } catch (e) { next(e); }
+});
+
 /* ---------------- 玩家账号接口 ---------------- */
 function validUsername(v) { return /^[A-Za-z0-9_]{4,20}$/.test(String(v || '')); }
 
@@ -1438,6 +1451,7 @@ app.get('/api/admin/ledger/:uid', requireAdmin, async (req, res, next) => {
 const feed = require('./feed');
 const jcFeed = require('./jc');
 const statsFeed = require('./stats');
+const h2hFeed = require('./h2h');
 let lastSync = null;
 let syncing = false;
 

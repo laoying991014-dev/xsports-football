@@ -546,7 +546,8 @@ var state = {
   statsTab: 'table',
   statsLg: 'EPL',
   authTab: 'login',
-  authMode: 'phone'
+  authMode: 'phone',
+  h2h: { id: null, loading: false, loaded: false, list: [] }
 };
 var LSKEY = 'xsports_state_v2';
 
@@ -915,22 +916,16 @@ function statsFor(m){
   return rows;
 }
 
-function h2hFor(m){
-  var seed = m.id, out = [];
-  var scores = [[2,1],[1,1],[0,2],[3,1],[1,2],[2,2],[1,0]];
-  for(var i=0;i<6;i++){
-    var s = scores[(hash(seed)+i)%scores.length];
-    var d = 2026 - Math.floor(i/2);
-    var md = ['03-14','09-21','02-08','11-03','04-27','10-05'][i];
-    out.push({
-      date: d + '-' + md,
-      comp: i % 2 === 0 ? lgName(m.lg) : L('杯赛','Cup'),
-      home: (i % 2 === 0) ? m.h : m.a,
-      away: (i % 2 === 0) ? m.a : m.h,
-      sc: (i % 2 === 0) ? s : [s[1], s[0]]
-    });
-  }
-  return out;
+function loadH2H(mid){
+  if(state.h2h.id === mid && (state.h2h.loaded || state.h2h.loading)) return;
+  state.h2h = { id: mid, loading: true, loaded: false, list: [] };
+  fetch('/api/match/' + mid + '/h2h').then(function(r){ return r.json(); }).then(function(j){
+    state.h2h = { id: mid, loading: false, loaded: true, list: j.list || [] };
+    if(state.route.name === 'detail') render();
+  }).catch(function(){
+    state.h2h = { id: mid, loading: false, loaded: true, list: [] };
+    if(state.route.name === 'detail') render();
+  });
 }
 
 function formFor(teamId){
@@ -1705,7 +1700,17 @@ function paneAnalysis(m){
 }
 
 function paneH2H(m){
-  var list = h2hFor(m);
+  var h = state.h2h;
+  var title = '<div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('历史交锋总览','Head to head')+'</h2></div>';
+  if(!h || h.id !== m.id || h.loading){
+    return '<div class="card">'+title+
+      '<div style="padding:24px 0;text-align:center;color:var(--t3);font-size:12px">'+L('数据加载中…','Loading…')+'</div></div>';
+  }
+  var list = h.list || [];
+  if(!list.length){
+    return '<div class="card">'+title+
+      '<div class="empty"><b>'+L('暂无历史交锋数据','No H2H data yet')+'</b><span>'+L('两队近期暂无可比对的过往赛果。','No recent meetings on record.')+'</span></div></div>';
+  }
   var winH = 0, winA = 0, draw = 0;
   list.forEach(function(x){
     var hs = x.sc[0], as = x.sc[1];
@@ -1713,14 +1718,14 @@ function paneH2H(m){
     var gh = hIsHome ? hs : as, ga = hIsHome ? as : hs;
     if(gh > ga) winH++; else if(gh < ga) winA++; else draw++;
   });
-  var html = '<div class="card"><div class="sec-h" style="margin-bottom:10px"><span class="bar"></span><h2 style="font-size:14px">'+L('历史交锋总览','Head to head')+'</h2></div>'+
+  var html = '<div class="card">'+title+
     '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:12px">'+
     '<div style="padding:10px;border-radius:11px;background:rgba(255,255,255,.04)"><div style="font-family:Barlow;font-size:20px;font-weight:700;color:#00C878">'+winH+'</div><small style="font-size:10px;color:var(--t3)">'+tname(m.h)+' '+L('胜','wins')+'</small></div>'+
     '<div style="padding:10px;border-radius:11px;background:rgba(255,255,255,.04)"><div style="font-family:Barlow;font-size:20px;font-weight:700">'+draw+'</div><small style="font-size:10px;color:var(--t3)">'+L('平局','draws')+'</small></div>'+
     '<div style="padding:10px;border-radius:11px;background:rgba(255,255,255,.04)"><div style="font-family:Barlow;font-size:20px;font-weight:700;color:#FF8A94">'+winA+'</div><small style="font-size:10px;color:var(--t3)">'+tname(m.a)+' '+L('胜','wins')+'</small></div></div>';
   list.forEach(function(x){
     html += '<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.06)">'+
-      '<span style="font-size:10.5px;color:var(--t3);width:74px;flex:0 0 auto">'+x.date+'<br>'+x.comp+'</span>'+
+      '<span style="font-size:10.5px;color:var(--t3);width:74px;flex:0 0 auto">'+x.date+'<br>'+L(x.season, x.season)+'</span>'+
       '<div style="flex:1;display:flex;align-items:center;gap:7px;min-width:0">'+crest(x.home,20)+'<span style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+tname(x.home)+'</span></div>'+
       '<span style="font-family:Barlow;font-weight:700;font-size:13px;padding:2px 8px;border-radius:6px;background:rgba(0,200,120,.12);color:#5CF5B8">'+x.sc[0]+' : '+x.sc[1]+'</span>'+
       '<div style="flex:1;display:flex;align-items:center;gap:7px;justify-content:flex-end;min-width:0"><span style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+tname(x.away)+'</span>'+crest(x.away,20)+'</div>'+
@@ -2347,7 +2352,7 @@ function render(){
 
 function go(name, id){
   state.route = {name: name, id: id || null};
-  if(name === 'detail') state.tab = 'match';
+  if(name === 'detail'){ state.tab = 'match'; if(id) loadH2H(id); }
   if(name === 'matches') state.filter = 'all';
   var h = name + (id ? '/' + id : '');
   if(location.hash.slice(1) !== h){ location.hash = h; }
@@ -2400,7 +2405,7 @@ document.addEventListener('click', function(e){
     togglePick(el.getAttribute('data-id'), el.getAttribute('data-mk'), el.getAttribute('data-pk'));
     return;
   }
-  if(act === 'tab'){ state.tab = el.getAttribute('data-t'); render();
+  if(act === 'tab'){ state.tab = el.getAttribute('data-t'); if(state.tab === 'h2h' && state.route.id) loadH2H(state.route.id); render();
     var tabs = document.querySelector('.tabs');
     if(tabs){ var pane = document.querySelector('.tabpane'); if(pane){ window.scrollTo(0, tabs.offsetTop - 120); } }
     return;
@@ -2520,7 +2525,7 @@ window.addEventListener('hashchange', function(){
   var parts = raw.split('/');
   if(state.route.name !== parts[0] || (state.route.id || null) !== (parts[1] || null)){
     state.route = {name: parts[0], id: parts[1] || null};
-    if(parts[0] === 'detail') state.tab = 'match';
+    if(parts[0] === 'detail'){ state.tab = 'match'; if(parts[1]) loadH2H(parts[1]); }
     render();
   }
 });
