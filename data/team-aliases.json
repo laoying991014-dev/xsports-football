@@ -87,6 +87,8 @@
   },
   "LIGUE1": {
     "Paris Saint Germain": "PSG",
+    "Paris Saint Germain (PSG)": "PSG",
+    "PSG": "PSG",
     "Monaco": "MON",
     "Marseille": "OM",
     "Lille": "LIL",
