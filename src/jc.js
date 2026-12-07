@@ -178,8 +178,9 @@ async function syncJc(pool, opts) {
       const sameJc = await pool.query('select id from matches where jc = $1 and id <> $2 limit 1', [m.lotteryId, id]);
       if (sameJc.rows.length) {
         await pool.query(
-          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc_mid = $3, hidden = false where id = $1`,
-          [sameJc.rows[0].id, JSON.stringify(o), String(m.matchId)]);
+          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc_mid = $3,
+             lg = $4, h = $5, a = $6, day = $7, time = $8, hidden = false where id = $1`,
+          [sameJc.rows[0].id, JSON.stringify(o), String(m.matchId), lg, h, a, day, time]);
         out.merged += 1;
         continue;
       }
@@ -192,8 +193,9 @@ async function syncJc(pool, opts) {
       if (exists.rows.length) {
         const row = exists.rows[0];
         await pool.query(
-          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc = $3, jc_mid = $4, hidden = false where id = $1`,
-          [row.id, JSON.stringify(o), m.lotteryId, String(m.matchId)]);
+          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc = $3, jc_mid = $4,
+             lg = $5, h = $6, a = $7, day = $8, time = $9, hidden = false where id = $1`,
+          [row.id, JSON.stringify(o), m.lotteryId, String(m.matchId), lg, h, a, day, time]);
         out.merged += 1;
         continue;
       }
