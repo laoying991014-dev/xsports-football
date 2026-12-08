@@ -1262,7 +1262,7 @@ function renderHome(){
   LEAGUES.slice(1).forEach(function(l){
     var cnt = MATCHES.filter(function(m){ return m.lg === l.k; }).length;
     html += '<div class="lcard" data-act="league" data-k="'+l.k+'" data-nav="1">'+
-      '<span class="ic" style="background:linear-gradient(140deg,'+l.c+',rgba(0,0,0,.55))">'+l.ab+'</span>'+
+      '<span class="ic" style="background:linear-gradient(140deg,'+l.c+',rgba(0,0,0,.55))">'+(l.ab || String(l.cn || l.k).slice(0,2))+'</span>'+
       '<div class="tx"><b>'+L(l.cn,l.en)+'</b><small>'+cnt+' '+L('场赛事','matches')+'</small></div></div>';
   });
   html += '</div></section>';
