@@ -1169,6 +1169,13 @@ function sortByKickoff(){
   });
 }
 
+/* 是否在未来 24 小时内开赛 */
+function within24h(m){
+  if(!m.ko) return false;
+  var now = Date.now();
+  return Number(m.ko) >= now && Number(m.ko) <= now + 24 * 3600 * 1000;
+}
+
 function oddsBtn(m, k, label, od){
   var on = state.slip.some(function(s){ return s.mid === m.id && s.mk === '1x2' && s.pk === k; });
   return '<button class="od '+(on?'on':'')+'" data-act="pick" data-id="'+m.id+'" data-mk="1x2" data-pk="'+k+'">'+
@@ -1213,6 +1220,8 @@ function focusHtml(focus){
 function renderHome(){
   var live = MATCHES.filter(function(m){ return m.st === 'live'; });
   var up = MATCHES.filter(function(m){ return m.st === 'up'; });
+  var up24 = up.filter(within24h);
+  var later = up.filter(function(m){ return !within24h(m); });
   var filtered = state.league === 'all' ? MATCHES : MATCHES.filter(function(m){ return m.lg === state.league; });
 
   var html = '<main><div class="wrap">';
@@ -1234,11 +1243,18 @@ function renderHome(){
     '<a class="more" data-act="go" data-to="live">'+L('全部','See all')+' ›</a></div>'+
     '<div class="list">'+ live.slice(0,6).map(function(m){ return matchCard(m); }).join('') +'</div></section>';
 
-  /* 即将开始 */
-  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('即将开始的比赛','Upcoming')+'</h2>'+
-    '<span class="cnt">'+up.length+'</span>'+
+  /* 24 小时内赛程：优先完整列出 */
+  html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('24 小时内赛程','Next 24 hours')+'</h2>'+
+    '<span class="cnt">'+up24.length+'</span>'+
     '<a class="more" data-act="go" data-to="matches">'+L('全部','See all')+' ›</a></div>'+
-    '<div class="list">'+ up.slice(0,4).map(function(m){ return matchCard(m); }).join('') +'</div></section>';
+    '<div class="list">'+ up24.map(function(m){ return matchCard(m); }).join('') +'</div></section>';
+
+  /* 稍后赛程（24 小时之外） */
+  if(later.length){
+    html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('稍后赛程','Later fixtures')+'</h2>'+
+      '<span class="cnt">'+later.length+'</span></div>'+
+      '<div class="list">'+ later.slice(0,6).map(function(m){ return matchCard(m); }).join('') +'</div></section>';
+  }
 
   /* 热门联赛 */
   html += '<section class="sec"><div class="sec-h"><span class="bar"></span><h2>'+L('热门足球联赛','Top leagues')+'</h2>'+
