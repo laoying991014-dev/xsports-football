@@ -8,6 +8,16 @@
 const crypto = require('crypto');
 const feed = require('./feed');
 
+/* 竞彩源常用短译名 → 平台标准中文名（归一化英文也对不上时，按中文别名兜底复用已有队） */
+const CN_ALIAS = {
+  '曼联': '曼彻斯特联', '帕梅拉斯': '帕尔梅拉斯', '伍尔弗': '狼队',
+  '珀斯': '珀斯光荣', '西悉尼': '西悉尼漫步者', '墨胜利': '墨尔本胜利',
+  '町田泽维': '町田泽维亚', '神户胜利': '神户胜利船', '阿德莱德': '阿德莱德联',
+  '阿尔克马': '阿尔克马尔', '名古屋鲸': '名古屋鲸八', '札幌冈萨': '札幌冈萨多',
+  '博德闪耀': '博多格林特', '里斯本': '葡萄牙体育', '莱比锡红牛': 'RB莱比锡',
+  '莱红牛': 'RB莱比锡', '云达不来梅': '云达不莱梅', 'PSV埃因霍温': '埃因霍温',
+};
+
 const BASE = 'https://slb.haoyun999.cn/api';
 const HEAD = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36',
@@ -116,7 +126,7 @@ function mapOdds(d) {
   return o;
 }
 
-async function ensureTeam(pool, name, en, lg, cache, resolve, ids, extId) {
+async function ensureTeam(pool, name, en, lg, cache, resolve, ids, extId, enMap) {
   const cn = String(name || '').trim();
   if (!cn) return null;
   if (cache.has(cn)) return cache.get(cn);
@@ -129,7 +139,17 @@ async function ensureTeam(pool, name, en, lg, cache, resolve, ids, extId) {
     const hit = resolve(en, lg);
     if (hit && (!ids || ids.has(hit))) { await setLogo(hit); cache.set(cn, hit); return hit; }
   }
-  const { rows } = await pool.query('select id from teams where cn = $1 or en = $1 limit 1', [cn]);
+  // 1) 精确中文 / 英文
+  let { rows } = await pool.query('select id from teams where cn = $1 or en = $1 limit 1', [cn]);
+  // 2) 归一化英文查重（去符号、大小写、词缀后一致即视为同一俱乐部）
+  if (!rows.length && en && enMap) {
+    const n = feed.norm(en);
+    if (n && enMap.has(n)) { const id = enMap.get(n); rows = [{ id }]; }
+  }
+  // 3) 中文短译名别名兜底
+  if (!rows.length && CN_ALIAS[cn]) {
+    ({ rows } = await pool.query('select id from teams where cn = $1 limit 1', [CN_ALIAS[cn]]));
+  }
   if (rows.length) { await setLogo(rows[0].id); cache.set(cn, rows[0].id); return rows[0].id; }
   const id = 'J' + sha(cn + '|' + (en || '')).slice(0, 5).toUpperCase();
   const col = COLORS[parseInt(sha(cn).slice(0, 4), 16) % COLORS.length];
@@ -156,14 +176,16 @@ async function syncJc(pool, opts) {
   const aliases = await feed.readAliases();
   const resolve = feed.makeResolver(allTeams, aliases);
   const ids = new Set(allTeams.map((t) => t.id));
+  const enMap = new Map();
+  for (const t of allTeams) { const n = feed.norm(t.en || ''); if (n && !enMap.has(n)) enMap.set(n, t.id); }
 
   for (const m of lr.list.slice(0, limit)) {
     try {
       const lg = lgOf(m.leagueChs);
       const { day, time } = kickoffLocal(m.matchTime);
       if (!day || !time) { out.errors.push(m.lotteryId + ': bad time'); continue; }
-      const h = await ensureTeam(pool, m.homeChs, m.homeEn, lg, cache, resolve, ids, m.homeId);
-      const a = await ensureTeam(pool, m.awayChs, m.awayEn, lg, cache, resolve, ids, m.awayId);
+      const h = await ensureTeam(pool, m.homeChs, m.homeEn, lg, cache, resolve, ids, m.homeId, enMap);
+      const a = await ensureTeam(pool, m.awayChs, m.awayEn, lg, cache, resolve, ids, m.awayId, enMap);
       if (!h || !a) { out.errors.push(m.lotteryId + ': team'); continue; }
       if (h === a) { out.errors.push(m.lotteryId + ': same team'); continue; }
 
