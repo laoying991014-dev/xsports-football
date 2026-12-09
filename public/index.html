@@ -2131,19 +2131,19 @@ function confirmRc(){
 }
 function copyAccount(){
   if(!rcMsg){ toast(L('请先确认申请信息','Confirm details first')); return; }
-  function finish(){
-    closeModal();
-    if(SUPPORT.url){
-      var sep = SUPPORT.url.indexOf('?') >= 0 ? '&' : '?';
-      window.open(SUPPORT.url + sep + 'text=' + encodeURIComponent(rcMsg), '_blank', 'noopener');
-    }
-    toast(L('信息已复制，请联系 Telegram 客服办理充值/提现','Copied — send it to Telegram support'));
+  var tgUrl = null;
+  if(SUPPORT.url){
+    var sep = SUPPORT.url.indexOf('?') >= 0 ? '&' : '?';
+    tgUrl = SUPPORT.url + sep + 'text=' + encodeURIComponent(rcMsg);
+    window.open(tgUrl, '_blank', 'noopener');
   }
+  closeModal();
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(rcMsg).then(finish).catch(finish);
-    }else{ finish(); }
-  }catch(e){ finish(); }
+      navigator.clipboard.writeText(rcMsg).catch(function(){});
+    }
+  }catch(e){}
+  toast(L('信息已复制，请联系 Telegram 客服办理充值/提现','Copied — send it to Telegram support'));
 }
 
 /* 修改密码弹层 */
