@@ -2077,11 +2077,24 @@ function openFaqSheet(){
 
 /* 申请充值 / 提现弹层 */
 var rcKind = 'recharge'; // recharge | withdraw
+var rcMsg = '';
+function rcAmountLabel(){ return rcKind === 'withdraw' ? L('提现金额','Withdrawal amount') : L('充值金额','Recharge amount'); }
+function buildRcMsg(amount){
+  var kind = rcKind === 'withdraw' ? L('提现','Withdraw') : L('充值','Recharge');
+  return [
+    L('申请类型','Type')+'：'+kind,
+    L('手机号','Phone')+'：'+state.user.username,
+    L('用户编号','User ID')+'：'+state.user.uid,
+    L('当前余额','Balance')+'：'+money(state.balance)+' '+L('积分','pts'),
+    rcAmountLabel()+'：'+money(amount)+' '+L('积分','pts')
+  ].join('\n');
+}
 function openRechargeSheet(){
   if(!state.user.loggedIn){ toast(L('请先登录','Please sign in')); go('login'); return; }
-  var desc = rcKind === 'withdraw'
-    ? L('提现请把账号信息和申请金额发给平台管理员，由管理员在后台记账办理。','Send your details and amount to an admin; withdrawals are credited from the console.')
-    : L('注册不赠送积分，投注前需要由平台管理员为你的账户充值。把下面的账号信息发给管理员即可。','New accounts start with 0 points. Send the details below to an admin to get points credited.');
+  var amountField = '<div class="field" style="margin-top:12px"><label>'+rcAmountLabel()+'</label><div class="bi"><input id="rcAmount" type="number" inputmode="numeric" min="1" step="1" placeholder="'+L('请输入积分数量','Enter points amount')+'"></div></div>';
+  var preview = rcMsg
+    ? '<div style="margin-top:12px;border:1px solid rgba(0,200,120,.3);border-radius:12px;padding:12px;background:rgba(0,200,120,.06);font-size:12px;line-height:1.9;white-space:pre-wrap;color:#D7F5E7">'+esc(rcMsg)+'</div>'
+    : '<div style="margin-top:12px;font-size:11px;color:var(--t3);line-height:1.7">'+L('填写金额后点「确认生成信息」，再复制联系客服办理。','Enter the amount, tap confirm, then copy and contact support.')+'</div>';
   var html = '<div class="sheet"><div class="sheet-h"><b>'+L('充值 / 提现申请','Top up / Withdraw request')+'</b>'+
     '<button class="x" data-act="closeModal">✕</button></div>'+
     '<div class="sheet-b">'+
@@ -2089,34 +2102,46 @@ function openRechargeSheet(){
       '<button class="'+(rcKind==='recharge'?'on':'')+'" data-act="setRcKind" data-v="recharge">'+L('充值','Recharge')+'</button>'+
       '<button class="'+(rcKind==='withdraw'?'on':'')+'" data-act="setRcKind" data-v="withdraw">'+L('提现','Withdraw')+'</button>'+
     '</div>'+
-    '<div style="font-size:11.5px;color:#93A3B8;line-height:1.8">'+desc+'</div>'+
     '<div style="margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.03)">'+
       '<div class="sumrow" style="border:0;padding:5px 0"><span>'+L('手机号','Phone')+'</span><b style="font-family:inherit;font-size:13px">'+state.user.username+'</b></div>'+
       '<div class="sumrow" style="border:0;padding:5px 0"><span>'+L('用户编号','User ID')+'</span><b style="font-family:inherit;font-size:13px">'+state.user.uid+'</b></div>'+
       '<div class="sumrow" style="border:0;padding:5px 0"><span>'+L('当前余额','Balance')+'</span><b>'+money(state.balance)+' '+L('积分','pts')+'</b></div>'+
     '</div>'+
-    '<div class="field" style="margin-top:12px"><label>'+L('怎么办理','How it works')+'</label>'+
-      '<div style="font-size:11px;color:#93A3B8;line-height:1.9">'+
-      L('1. 把上面的手机号 / 用户编号发给平台管理员','1. Send your phone / user ID to the admin')+'<br>'+
-      L('2. 管理员在后台「用户管理」选择充值或提现，输入积分数量','2. The admin picks recharge / withdrawal and enters the amount')+'<br>'+
-      L('3. 办理后刷新本页，余额更新即可用','3. Refresh this page after it is processed')+'</div></div>'+
-    '<div style="font-size:10.5px;color:var(--t3);line-height:1.7;margin-top:6px">'+L('积分仅用于站内虚拟投注，不可兑换现金。','Points are for in-app virtual betting only and cannot be cashed out.')+'</div>'+
+    amountField +
+    preview +
+    '<div style="font-size:10.5px;color:var(--t3);line-height:1.7;margin-top:10px">'+L('积分仅用于站内虚拟投注，不可兑换现金。','Points are for in-app virtual betting only and cannot be cashed out.')+'</div>'+
     '</div>'+
     '<div class="sheet-f" style="display:flex;gap:8px">'+
       '<button class="btn btn-o btn-lg" style="flex:1" data-act="closeModal">'+L('关闭','Close')+'</button>'+
-      '<button class="btn btn-p btn-lg" style="flex:1.3" data-act="copyAccount">'+L('复制申请信息','Copy details')+'</button>'+
+      (rcMsg
+        ? '<button class="btn btn-p btn-lg" style="flex:1.3" data-act="copyAccount">'+L('复制并联系客服','Copy & contact support')+'</button>'
+        : '<button class="btn btn-p btn-lg" style="flex:1.3" data-act="confirmRc">'+L('确认生成信息','Confirm details')+'</button>')+
     '</div></div>';
   openModal(html);
 }
+function confirmRc(){
+  var el = document.getElementById('rcAmount');
+  var v = Math.round(Number(el && el.value));
+  if(!Number.isFinite(v) || v <= 0){ toast(L('请输入正确的申请金额','Enter a valid amount')); return; }
+  if(rcKind === 'withdraw' && v > state.balance){ toast(L('提现金额不能超过当前余额','Withdrawal exceeds balance')); return; }
+  rcMsg = buildRcMsg(v);
+  openRechargeSheet();
+}
 function copyAccount(){
-  var kind = rcKind === 'withdraw' ? L('提现','Withdraw') : L('充值','Recharge');
-  var txt = L('申请类型','Type')+'：' + kind + '  ' + L('手机号','Phone')+'：' + state.user.username + '  ' + L('用户编号','User ID')+'：' + state.user.uid;
-  function done(){ closeModal(); toast(L('申请信息已复制，发给管理员即可','Copied — send it to the admin')); }
+  if(!rcMsg){ toast(L('请先确认申请信息','Confirm details first')); return; }
+  function done(){
+    closeModal();
+    if(SUPPORT.url){
+      var sep = SUPPORT.url.indexOf('?') >= 0 ? '&' : '?';
+      window.open(SUPPORT.url + sep + 'text=' + encodeURIComponent(rcMsg), '_blank', 'noopener');
+    }
+    toast(L('信息已复制，请联系 Telegram 客服办理充值/提现','Copied — send it to Telegram support'));
+  }
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(txt).then(done).catch(function(){ toast(txt); });
-    }else{ toast(txt); }
-  }catch(e){ toast(txt); }
+      navigator.clipboard.writeText(rcMsg).then(done).catch(function(){ toast(rcMsg); });
+    }else{ toast(rcMsg); }
+  }catch(e){ toast(rcMsg); }
 }
 
 /* 修改密码弹层 */
@@ -2489,7 +2514,8 @@ document.addEventListener('click', function(e){
   if(act === 'openPwd'){ openPwdSheet(); return; }
   if(act === 'savePwd'){ savePwd(); return; }
   if(act === 'goRecharge'){ openRechargeSheet(); return; }
-  if(act === 'setRcKind'){ rcKind = el.getAttribute('data-v') === 'withdraw' ? 'withdraw' : 'recharge'; openRechargeSheet(); return; }
+  if(act === 'setRcKind'){ rcKind = el.getAttribute('data-v') === 'withdraw' ? 'withdraw' : 'recharge'; rcMsg = ''; openRechargeSheet(); return; }
+  if(act === 'confirmRc'){ confirmRc(); return; }
   if(act === 'copyAccount'){ copyAccount(); return; }
   if(act === 'submitAuth'){
     var isReg = state.authTab === 'reg';
