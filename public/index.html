@@ -2135,7 +2135,8 @@ function copyAccount(){
   if(SUPPORT.url){
     var sep = SUPPORT.url.indexOf('?') >= 0 ? '&' : '?';
     tgUrl = SUPPORT.url + sep + 'text=' + encodeURIComponent(rcMsg);
-    window.open(tgUrl, '_blank', 'noopener');
+    var opened = window.open(tgUrl, '_blank', 'noopener');
+    if(!opened){ location.href = tgUrl; }
   }
   closeModal();
   try{
