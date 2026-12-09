@@ -2078,6 +2078,7 @@ function openFaqSheet(){
 /* 申请充值 / 提现弹层 */
 var rcKind = 'recharge'; // recharge | withdraw
 var rcMsg = '';
+var rcAmountLast = '';
 function rcAmountLabel(){ return rcKind === 'withdraw' ? L('提现金额','Withdrawal amount') : L('充值金额','Recharge amount'); }
 function buildRcMsg(amount){
   var kind = rcKind === 'withdraw' ? L('提现','Withdraw') : L('充值','Recharge');
@@ -2091,7 +2092,7 @@ function buildRcMsg(amount){
 }
 function openRechargeSheet(){
   if(!state.user.loggedIn){ toast(L('请先登录','Please sign in')); go('login'); return; }
-  var amountField = '<div class="field" style="margin-top:12px"><label>'+rcAmountLabel()+'</label><div class="bi"><input id="rcAmount" type="number" inputmode="numeric" min="1" step="1" placeholder="'+L('请输入积分数量','Enter points amount')+'"></div></div>';
+  var amountField = '<div class="field" style="margin-top:12px"><label>'+rcAmountLabel()+'</label><div class="bi"><input id="rcAmount" type="number" inputmode="numeric" min="1" step="1" value="'+esc(rcAmountLast)+'" placeholder="'+L('请输入积分数量','Enter points amount')+'"></div></div>';
   var preview = rcMsg
     ? '<div style="margin-top:12px;border:1px solid rgba(0,200,120,.3);border-radius:12px;padding:12px;background:rgba(0,200,120,.06);font-size:12px;line-height:1.9;white-space:pre-wrap;color:#D7F5E7">'+esc(rcMsg)+'</div>'
     : '<div style="margin-top:12px;font-size:11px;color:var(--t3);line-height:1.7">'+L('填写金额后点「确认生成信息」，再复制联系客服办理。','Enter the amount, tap confirm, then copy and contact support.')+'</div>';
@@ -2124,12 +2125,13 @@ function confirmRc(){
   var v = Math.round(Number(el && el.value));
   if(!Number.isFinite(v) || v <= 0){ toast(L('请输入正确的申请金额','Enter a valid amount')); return; }
   if(rcKind === 'withdraw' && v > state.balance){ toast(L('提现金额不能超过当前余额','Withdrawal exceeds balance')); return; }
+  rcAmountLast = String(v);
   rcMsg = buildRcMsg(v);
   openRechargeSheet();
 }
 function copyAccount(){
   if(!rcMsg){ toast(L('请先确认申请信息','Confirm details first')); return; }
-  function done(){
+  function finish(){
     closeModal();
     if(SUPPORT.url){
       var sep = SUPPORT.url.indexOf('?') >= 0 ? '&' : '?';
@@ -2139,9 +2141,9 @@ function copyAccount(){
   }
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(rcMsg).then(done).catch(function(){ toast(rcMsg); });
-    }else{ toast(rcMsg); }
-  }catch(e){ toast(rcMsg); }
+      navigator.clipboard.writeText(rcMsg).then(finish).catch(finish);
+    }else{ finish(); }
+  }catch(e){ finish(); }
 }
 
 /* 修改密码弹层 */
@@ -2514,7 +2516,7 @@ document.addEventListener('click', function(e){
   if(act === 'openPwd'){ openPwdSheet(); return; }
   if(act === 'savePwd'){ savePwd(); return; }
   if(act === 'goRecharge'){ openRechargeSheet(); return; }
-  if(act === 'setRcKind'){ rcKind = el.getAttribute('data-v') === 'withdraw' ? 'withdraw' : 'recharge'; rcMsg = ''; openRechargeSheet(); return; }
+  if(act === 'setRcKind'){ rcKind = el.getAttribute('data-v') === 'withdraw' ? 'withdraw' : 'recharge'; rcMsg = ''; rcAmountLast = ''; openRechargeSheet(); return; }
   if(act === 'confirmRc'){ confirmRc(); return; }
   if(act === 'copyAccount'){ copyAccount(); return; }
   if(act === 'submitAuth'){
