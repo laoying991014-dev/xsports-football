@@ -84,6 +84,15 @@ main{padding:14px 0 calc(var(--nav-h) + 40px)}
   color:#FF808C;height:22px;padding:0 8px;border-radius:20px;font-size:10.5px;font-weight:700}
 .pill-live i{width:5px;height:5px;border-radius:50%;background:#FF4D5E;animation:pulse 1.4s infinite}
 @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+/* 头部余额胶囊：单行不换行，大额缩写，窄屏可收缩 */
+.bal-pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 11px;border-radius:999px;
+  border:1px solid rgba(0,200,120,.35);background:rgba(0,200,120,.10);color:#5CF5B8;
+  font-size:11.5px;font-weight:700;white-space:nowrap;flex:0 1 auto;min-width:0;max-width:170px}
+.bal-pill .bal-num{font-family:"Barlow","Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.bal-pill .bal-lb{white-space:nowrap;opacity:.85}
+@media (max-width:380px){
+  .bal-pill{font-size:10.5px;padding:0 9px;gap:4px;max-width:140px}
+}
 
 .hsb{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:16px 0 14px}
 .hsb-team{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
@@ -687,6 +696,13 @@ var CLIENT_ID = (function(){
 function L(cn, en){ return state.lang === 'en' ? en : cn; }
 function n2(v){ return typeof v === 'number' ? v.toFixed(2) : v; }
 function money(v){ return Math.round(v).toLocaleString('en-US'); }
+/* 头部余额缩写：百万以上按万/亿压缩，避免长数字在窄屏换行；完整金额见 title 提示 */
+function moneyHead(v){
+  var n = Math.round(Number(v) || 0);
+  if(n >= 100000000) return (n/100000000).toFixed(2).replace(/0+$/,'').replace(/\.$/,'') + '亿';
+  if(n >= 1000000) return Math.round(n/10000) + '万';
+  return money(n);
+}
 
 /* ---------------- 2. 数据 ---------------- */
 var TEAMS = {};
@@ -1030,7 +1046,7 @@ function renderHeader(){
     '<div class="hact">'+
       '<button class="lang" data-act="lang">'+(state.lang === 'cn' ? 'EN' : '中文')+'</button>'+
       (state.user.loggedIn
-        ? '<span class="pill" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid rgba(0,200,120,.35);background:rgba(0,200,120,.10);color:#5CF5B8;font-size:11.5px;font-weight:700">'+money(state.balance)+' '+L('积分','pts')+'</span>'+
+        ? '<span class="bal-pill" title="'+money(state.balance)+' '+L('积分','pts')+'"><b class="bal-num">'+moneyHead(state.balance)+'</b><span class="bal-lb">'+L('积分','pts')+'</span></span>'+
           '<button class="btn btn-o" data-act="go" data-to="me">'+ (state.user.name || state.user.username) +'</button>'+
           '<button class="icon-btn" data-act="logout" aria-label="logout">'+
             '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9AA9BC" stroke-width="1.7" stroke-linecap="round"><path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="M15 8.5 19 12l-4 3.5M19 12H9"/></svg></button>'
