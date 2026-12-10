@@ -510,16 +510,21 @@ const ESPN_SLUG = {
   DENMARK_SUPERLIGA: 'den.1', NETHERLANDS_EREDIVISIE: 'ned.1',
   PORTUGAL_PRIMIERA_LIGA: 'por.1', SPAIN_LA_LIGA_2: 'esp.2', ITALY_SERIE_B: 'ita.2',
   GERMANY_BUNDESLIGA_2: 'ger.2', FRANCE_LIGUE_2: 'fra.2', EFL_CHAMPIONSHIP: 'eng.2',
+  EFL_LEAGUE_ONE: 'eng.3', EFL_LEAGUE_TWO: 'eng.4',
   UEFA_EUROPA_LEAGUE: 'uefa.europa', UEFA_EUROPA_CONFERENCE_LEAGUE: 'uefa.conference',
   UEFA_CONFERENCE_LEAGUE: 'uefa.conference', UEFA_CHAMPS_LEAGUE: 'uefa.champions',
   UEFA_NATIONS_LEAGUE: 'uefa.nations',
-  USA_MLS: 'usa.1', MEXICO_LIGA_MX: 'mex.1', BRAZIL_SERIE_A: 'bra.1',
-  ARGENTINA_LIGA_PROFESIONAL: 'arg.1', JAPAN_J_LEAGUE: 'jpn.1', KOREA_K_LEAGUE_1: 'kor.1',
+  USA_MLS: 'usa.1', USA_USL_CHAMPIONSHIP: 'usa.2', MEXICO_LIGA_MX: 'mex.1',
+  BRAZIL_SERIE_A: 'bra.1', BRAZIL_CAMPEONATO: 'bra.1', ARGENTINA_LIGA_PROFESIONAL: 'arg.1',
+  ARGENTINA_PRIMERA_DIVISION: 'arg.1', JAPAN_J_LEAGUE: 'jpn.1', KOREA_K_LEAGUE_1: 'kor.1',
   SAUDI_ARABIA_PRO_LEAGUE: 'sa.1', SCOTLAND_PREMIERSHIP: 'sco.1', GREECE_SUPER_LEAGUE: 'gre.1',
   SWITZERLAND_SUPER_LEAGUE: 'sui.1', SWEDEN_ALLSVENSKAN: 'swe.1', NORWAY_ELITESERIEN: 'nor.1',
   POLAND_EKSTRAKLASA: 'pol.1', RUSSIA_PREMIER_LEAGUE: 'rus.1', AUSTRALIA_ALEAGUE: 'aus.1',
-  '欧罗巴': 'uefa.europa', '欧协联': 'uefa.conference', '英冠': 'eng.2', '法乙': 'fra.2',
-  '葡超': 'por.1', '澳超': 'aus.1',
+  TURKEY_SUPER_LIG: 'tur.1',
+  ENGLAND_CHAMPIONSHIP: 'eng.2', SPAIN_SEGUNDA_DIVISION: 'esp.2', GERMANY_2_BUNDESLIGA: 'ger.2',
+  '欧罗巴': 'uefa.europa', '欧联': 'uefa.europa', '欧协联': 'uefa.conference', '英冠': 'eng.2',
+  '法乙': 'fra.2', '西乙': 'esp.2', '意乙': 'ita.2', '德乙': 'ger.2', '荷甲': 'ned.1',
+  '葡超': 'por.1', '比甲': 'bel.1', '丹超': 'den.1', '澳超': 'aus.1',
 };
 const ESPN_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const ESPN_HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept': 'application/json' };
@@ -528,6 +533,27 @@ function espnDate(ms) {
   const d = new Date(ms);
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+}
+
+/* ESPN 队名 vs 库内球队：词面重合 + 互相包含兜底，同时比对英文名和中文名 */
+function teamMatchScore(evName, team) {
+  if (!team || !evName) return 0;
+  const names = [team.en, team.cn].filter(Boolean);
+  let best = 0;
+  for (const b of names) {
+    const A = tokens(evName), B = tokens(b);
+    let sc = 0;
+    if (A.length && B.length) {
+      const setB = new Set(B);
+      let inter = 0;
+      A.forEach((t) => { if (setB.has(t)) inter += 1; });
+      sc = inter / Math.max(A.length, B.length);
+    }
+    const sa = norm(evName), sb = norm(b);
+    if (sa && sb && (sa.includes(sb) || sb.includes(sa))) sc = Math.max(sc, 0.8);
+    best = Math.max(best, sc);
+  }
+  return best;
 }
 
 /* 拉 ESPN 比分板，把已结束且有比分的赛事真实比分写回库；近 6 天内缺比分的都会补 */
@@ -562,6 +588,7 @@ async function syncResultsEspn(pool, opts) {
 
   const updated = [];
   let requests = 0;
+  const globalEvents = [];
   for (const [slug, g] of bySlug) {
     const events = [];
     for (const date of g.dates) {
@@ -576,25 +603,39 @@ async function syncResultsEspn(pool, opts) {
           const hm = comps.find((x) => x.homeAway === 'home');
           const am = comps.find((x) => x.homeAway === 'away');
           if (!hm || !am) continue;
-          events.push({
+          const ev = {
             home: hm.team && hm.team.displayName,
             away: am.team && am.team.displayName,
             hs: Number(hm.score), as: Number(am.score),
             finished: !!(e.status && e.status.type && e.status.type.state === 'post'),
             ms: Date.parse(e.date),
-          });
+          };
+          events.push(ev);
+          globalEvents.push(ev);
         }
       } catch (e) { continue; }
     }
     for (const c of g.cands) {
       const th = tmap.get(c.h), ta = tmap.get(c.a);
+      const scoreEv = (ev) => {
+        if (Math.abs(c.ms - ev.ms) > 2 * 3600 * 1000) return -1;
+        return teamMatchScore(ev.home, th) + teamMatchScore(ev.away, ta);
+      };
       let best = null, bestScore = 0;
       for (const ev of events) {
-        if (Math.abs(c.ms - ev.ms) > 2 * 3600 * 1000) continue;
-        const sc = nameScore(ev.home, th && th.en) + nameScore(ev.away, ta && ta.en);
-        if (sc > bestScore) { bestScore = sc; best = ev; }
+        const s = scoreEv(ev);
+        if (s > bestScore) { bestScore = s; best = ev; }
       }
-      if (!best || bestScore < 1.2) {
+      // 本联赛没对上：跨联赛全局按时间 + 队名再回退一次
+      if (!best || bestScore < 1.0) {
+        let gScore = 0;
+        for (const ev of globalEvents) {
+          const s = scoreEv(ev);
+          if (s > gScore) { gScore = s; best = ev; }
+        }
+        if (gScore < 1.0) best = null; else bestScore = gScore;
+      }
+      if (!best || bestScore < 1.0) {
         const near = events.filter((ev) => Math.abs(c.ms - ev.ms) <= 2 * 3600 * 1000);
         if (near.length === 1) best = near[0];
       }
@@ -720,7 +761,7 @@ async function fillLogoBySearch(pool, opts) {
   return out;
 }
 
-module.exports = { fetchSports, lgLabel, lgFromSport, LG_CN, syncFixtures, syncResults, syncResultsEspn, syncTeamLogos, fillLogoBySearch, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
+module.exports = { fetchSports, lgLabel, lgFromSport, LG_CN, syncFixtures, syncResults, syncResultsEspn, syncTeamLogos, fillLogoBySearch, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN, teamMatchScore };
 
 
 
