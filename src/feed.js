@@ -502,6 +502,114 @@ async function syncResults(pool, opts) {
   return { ok: true, updated, requests, remaining, time: new Date().toISOString() };
 }
 
+/* ---------------- ESPN 免 Key 比分回写（主用） ---------------- */
+const ESPN_SLUG = {
+  EPL: 'eng.1', LALIGA: 'esp.1', SERIEA: 'ita.1', BUNDES: 'ger.1', LIGUE1: 'fra.1',
+  UCL: 'uefa.champions', WORLDCUP: 'fifa.world',
+  BELGIUM_FIRST_DIV: 'bel.1', BELGIUM_FIRST_DIV_A: 'bel.1',
+  DENMARK_SUPERLIGA: 'den.1', NETHERLANDS_EREDIVISIE: 'ned.1',
+  PORTUGAL_PRIMIERA_LIGA: 'por.1', SPAIN_LA_LIGA_2: 'esp.2', ITALY_SERIE_B: 'ita.2',
+  GERMANY_BUNDESLIGA_2: 'ger.2', FRANCE_LIGUE_2: 'fra.2', EFL_CHAMPIONSHIP: 'eng.2',
+  UEFA_EUROPA_LEAGUE: 'uefa.europa', UEFA_EUROPA_CONFERENCE_LEAGUE: 'uefa.conference',
+  UEFA_CONFERENCE_LEAGUE: 'uefa.conference', UEFA_CHAMPS_LEAGUE: 'uefa.champions',
+  UEFA_NATIONS_LEAGUE: 'uefa.nations',
+  USA_MLS: 'usa.1', MEXICO_LIGA_MX: 'mex.1', BRAZIL_SERIE_A: 'bra.1',
+  ARGENTINA_LIGA_PROFESIONAL: 'arg.1', JAPAN_J_LEAGUE: 'jpn.1', KOREA_K_LEAGUE_1: 'kor.1',
+  SAUDI_ARABIA_PRO_LEAGUE: 'sa.1', SCOTLAND_PREMIERSHIP: 'sco.1', GREECE_SUPER_LEAGUE: 'gre.1',
+  SWITZERLAND_SUPER_LEAGUE: 'sui.1', SWEDEN_ALLSVENSKAN: 'swe.1', NORWAY_ELITESERIEN: 'nor.1',
+  POLAND_EKSTRAKLASA: 'pol.1', RUSSIA_PREMIER_LEAGUE: 'rus.1', AUSTRALIA_ALEAGUE: 'aus.1',
+  '欧罗巴': 'uefa.europa', '欧协联': 'uefa.conference', '英冠': 'eng.2', '法乙': 'fra.2',
+  '葡超': 'por.1', '澳超': 'aus.1',
+};
+const ESPN_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+const ESPN_HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept': 'application/json' };
+
+function espnDate(ms) {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+}
+
+/* 拉 ESPN 比分板，把已结束且有比分的赛事真实比分写回库；近 6 天内缺比分的都会补 */
+async function syncResultsEspn(pool, opts) {
+  const nowMs = (opts && opts.now) || Date.now();
+  const maxAge = 6 * 24 * 60 * 60 * 1000;
+  const { rows: all } = await pool.query(
+    "select id, lg, h, a, day, time, st, sc_h, sc_a from matches where hidden is not true and ((st <> 'ft' and st <> 'finished') or sc_h is null or sc_a is null)"
+  );
+  const cand = [];
+  for (const m of all) {
+    const ms = kickoffMs(m.day, m.time);
+    if (ms == null) continue;
+    if (nowMs - ms > maxAge) continue; // 只补近 6 天
+    cand.push({ id: m.id, lg: m.lg, h: m.h, a: m.a, ms, st: m.st, sh: m.sc_h, sa: m.sc_a });
+  }
+  if (!cand.length) return { ok: true, updated: [], requests: 0, note: '当前没有待结算的赛事' };
+
+  const { rows: teams } = await pool.query('select id, cn, en from teams');
+  const tmap = new Map(teams.map((t) => [t.id, t]));
+
+  const bySlug = new Map();
+  for (const c of cand) {
+    const slug = ESPN_SLUG[c.lg] || '';
+    if (!slug) continue;
+    if (!bySlug.has(slug)) bySlug.set(slug, { cands: [], dates: new Set() });
+    const g = bySlug.get(slug);
+    g.cands.push(c);
+    g.dates.add(espnDate(c.ms));
+    g.dates.add(espnDate(c.ms - 3 * 3600 * 1000));
+  }
+
+  const updated = [];
+  let requests = 0;
+  for (const [slug, g] of bySlug) {
+    const events = [];
+    for (const date of g.dates) {
+      try {
+        const r = await fetch(`${ESPN_URL}/${slug}/scoreboard?dates=${date}`, { headers: ESPN_HEADERS });
+        requests += 1;
+        if (!r.ok) continue;
+        const j = await r.json();
+        for (const e of (j.events || [])) {
+          const comp = e.competitions && e.competitions[0];
+          const comps = (comp && comp.competitors) || [];
+          const hm = comps.find((x) => x.homeAway === 'home');
+          const am = comps.find((x) => x.homeAway === 'away');
+          if (!hm || !am) continue;
+          events.push({
+            home: hm.team && hm.team.displayName,
+            away: am.team && am.team.displayName,
+            hs: Number(hm.score), as: Number(am.score),
+            finished: !!(e.status && e.status.type && e.status.type.state === 'post'),
+            ms: Date.parse(e.date),
+          });
+        }
+      } catch (e) { continue; }
+    }
+    for (const c of g.cands) {
+      const th = tmap.get(c.h), ta = tmap.get(c.a);
+      let best = null, bestScore = 0;
+      for (const ev of events) {
+        if (Math.abs(c.ms - ev.ms) > 2 * 3600 * 1000) continue;
+        const sc = nameScore(ev.home, th && th.en) + nameScore(ev.away, ta && ta.en);
+        if (sc > bestScore) { bestScore = sc; best = ev; }
+      }
+      if (!best || bestScore < 1.2) {
+        const near = events.filter((ev) => Math.abs(c.ms - ev.ms) <= 2 * 3600 * 1000);
+        if (near.length === 1) best = near[0];
+      }
+      if (!best || !best.finished) continue;
+      if (!Number.isFinite(best.hs) || !Number.isFinite(best.as)) continue;
+      const wr = await pool.query(
+        "update matches set st='ft', sc_h=$1, sc_a=$2, min=90 where id=$3 and (st<>'ft' or sc_h is null or sc_a is null)",
+        [Number(best.hs), Number(best.as), c.id]
+      );
+      if (wr.rowCount) updated.push({ id: c.id, lg: c.lg, home: best.home, away: best.away, score: `${best.hs}:${best.as}` });
+    }
+  }
+  return { ok: true, updated, requests, time: new Date().toISOString() };
+}
+
 /* ---------------- 队徽回填（api-football 官方队徽 CDN，按联赛整队拉取） ---------------- */
 const LOGO_LEAGUES = [
   { id: 39, lg: 'EPL' }, { id: 140, lg: 'LALIGA' }, { id: 135, lg: 'SERIEA' },
@@ -612,7 +720,7 @@ async function fillLogoBySearch(pool, opts) {
   return out;
 }
 
-module.exports = { fetchSports, lgLabel, lgFromSport, LG_CN, syncFixtures, syncResults, syncTeamLogos, fillLogoBySearch, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
+module.exports = { fetchSports, lgLabel, lgFromSport, LG_CN, syncFixtures, syncResults, syncResultsEspn, syncTeamLogos, fillLogoBySearch, SPORTS, buildOdds, norm, makeResolver, readAliases, EXTRA_CN };
 
 
 

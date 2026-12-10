@@ -458,6 +458,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
   maybeSyncJc();
   maybeSyncJcResults();
   maybeSyncLogos();
+  maybeSyncResults();
   maybeSyncStats();
   try { await autoAdvanceMatches(); } catch (e) { /* 自动进程失败不影响页面 */ }
   try {
@@ -1548,10 +1549,22 @@ async function apiFootballKey() {
 async function runResultsSync(force) {
   if (resultsRunning) return { ok: false, error: '结算同步进行中' };
   const key = await apiFootballKey();
-  if (!key) return { ok: false, error: '未配置比分服务 Key' };
   resultsRunning = true;
   try {
-    const summary = await feed.syncResults(pool, { apiKey: key });
+    // 主用 ESPN 免 Key 比分板；api-football 作为补充（Key 可用时再跑）
+    const espn = await feed.syncResultsEspn(pool, {});
+    let summary = espn;
+    if (key) {
+      try {
+        const af = await feed.syncResults(pool, { apiKey: key });
+        if (af.updated && af.updated.length) {
+          summary = Object.assign({}, espn, {
+            updated: (espn.updated || []).concat(af.updated),
+            requests: (espn.requests || 0) + (af.requests || 0),
+          });
+        }
+      } catch (e) { /* 补充源失败不影响 ESPN 结果 */ }
+    }
     if (summary && summary.ok) {
       let settle = null;
       if (summary.updated && summary.updated.length) {
@@ -1577,7 +1590,6 @@ async function runResultsSync(force) {
 /* 有人访问时触发：45 分钟内不重复查（api-football 免费 100 次/天，一次最多 2 次请求） */
 async function maybeSyncResults() {
   if (resultsRunning) return;
-  if (!(await apiFootballKey())) return;
   try {
     const last = await getSetting('results_last');
     const ms = last && last.checkedAt ? new Date(last.checkedAt).getTime() : 0;
