@@ -196,15 +196,20 @@ async function syncJc(pool, opts) {
 
       const id = 'jc' + m.matchId;
 
-      // 1) 同一竞彩编号已存在（换库/换源时 id 会变）：直接并到那一条，避免重复
-      const sameJc = await pool.query('select id from matches where jc = $1 and id <> $2 limit 1', [m.lotteryId, id]);
+      // 1) 同一竞彩编号已存在（换库/换源时 id 会变）：仅同一天才并到那一条，避免重复
+      const sameJc = await pool.query('select id, day from matches where jc = $1 and id <> $2 limit 1', [m.lotteryId, id]);
       if (sameJc.rows.length) {
-        await pool.query(
-          `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc_mid = $3,
-             lg = $4, h = $5, a = $6, day = $7, time = $8, hidden = false where id = $1`,
-          [sameJc.rows[0].id, JSON.stringify(o), String(m.matchId), lg, h, a, day, time]);
-        out.merged += 1;
-        continue;
+        const old = sameJc.rows[0];
+        if (old.day === day) {
+          // 同一天同编号：复用该行，保留已有比赛状态与赛果，只刷新赔率/对阵/元信息
+          await pool.query(
+            `update matches set odds = coalesce(odds,'{}'::jsonb) || $2::jsonb, jc_mid = $3,
+               lg = $4, h = $5, a = $6, day = $7, time = $8, hidden = false where id = $1`,
+            [old.id, JSON.stringify(o), String(m.matchId), lg, h, a, day, time]);
+          out.merged += 1;
+          continue;
+        }
+        // 跨天复用竞彩编号：旧行属于上一场比赛，不能并入新赛事，落到下面新建分支
       }
 
       // 2) 同一天同一时间同一对阵（来自赔率源）也并过去，并且必须取消隐藏
@@ -227,7 +232,14 @@ async function syncJc(pool, opts) {
          values($1,$2,$3,$4,'up',null,null,null,$5,$6,null,null,$7::jsonb,$8,$9,false)
          on conflict (id) do update set lg = excluded.lg, h = excluded.h, a = excluded.a, day = excluded.day,
            time = excluded.time, odds = coalesce(matches.odds,'{}'::jsonb) || excluded.odds, jc = excluded.jc,
-           jc_mid = excluded.jc_mid, hidden = false`,
+           jc_mid = excluded.jc_mid, hidden = false,
+           -- 同一 matchId 跨天复用时，清掉上一场残留的旧赛果与状态
+           st = case when matches.day = excluded.day then matches.st else 'up' end,
+           min = case when matches.day = excluded.day then matches.min else 0 end,
+           sc_h = case when matches.day = excluded.day then matches.sc_h else null end,
+           sc_a = case when matches.day = excluded.day then matches.sc_a else null end,
+           ht_h = case when matches.day = excluded.day then matches.ht_h else null end,
+           ht_a = case when matches.day = excluded.day then matches.ht_a else null end`,
         [id, lg, h, a, day, time, JSON.stringify(o), m.lotteryId, String(m.matchId)]);
       out.upserted += 1;
     } catch (e) {
@@ -240,23 +252,57 @@ async function syncJc(pool, opts) {
 
 /* 同步竞彩赛果：/match/GetList 里 footMatchState=-1 且有比分 */
 async function syncJcResults(pool) {
-  const out = { ok: true, checked: 0, finished: 0, updated: 0 };
+  const out = { ok: true, checked: 0, finished: 0, updated: 0, skippedFuture: 0, skippedMismatch: 0 };
   const j = await getJson(BASE + '/match/GetList');
   if (!j || j.code !== 0 || !Array.isArray(j.data)) { out.ok = false; out.error = (j && j.message) || '赛果获取失败'; return out; }
   const list = [];
   for (const g of j.data) for (const m of (g.matchList || [])) list.push(m);
   out.checked = list.length;
+  const now = new Date();
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Yangon', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(now);
+  const np = {};
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Yangon', hour: '2-digit', minute: '2-digit', hour12: false })
+    .formatToParts(now).forEach((x) => { np[x.type] = x.value; });
+  const nowHM = np.hour + ':' + np.minute;
+
   for (const m of list) {
     if (m.footMatchState !== -1) continue;
     if (m.homeScore == null || m.awayScore == null) continue;
     out.finished += 1;
-    const r = await pool.query(
+    const k = kickoffLocal(m.matchTime);
+    // 守卫 1：开球日期还在未来（或同日尚未到点），绝不写成已结束
+    if (!k.day || k.day > today) { out.skippedFuture += 1; continue; }
+    if (k.day === today) {
+      if (k.time > nowHM) { out.skippedFuture += 1; continue; }
+    }
+
+    const id = 'jc' + m.matchId;
+    const { rows } = await pool.query(
+      `select mt.id, mt.day, mt.h, mt.a, th.cn as hcn, ta.cn as acn
+         from matches mt
+         left join teams th on mt.h = th.id
+         left join teams ta on mt.a = ta.id
+       where mt.id = $1 or mt.jc_mid = $2 limit 1`,
+      [id, String(m.matchId)]);
+    if (!rows.length) continue;
+    const r = rows[0];
+
+    // 守卫 2：比赛日期必须与赛果一致，避免旧 matchId 被复用后把旧比分写到新场次
+    if (r.day !== k.day) { out.skippedMismatch += 1; continue; }
+    // 守卫 3：主客队必须对应，防止跨库/跨天复用造成的错配
+    const homeOk = !!r.hcn && (r.hcn === m.home || r.hcn === m.home1);
+    const awayOk = !!r.acn && (r.acn === m.away || r.acn === m.away1);
+    if (!homeOk || !awayOk) { out.skippedMismatch += 1; continue; }
+
+    const u = await pool.query(
       `update matches set st = 'ft', sc_h = $2, sc_a = $3, ht_h = $5, ht_a = $6, min = 90
-       where (id = $1 or jc_mid = $4) and (st <> 'ft' or sc_h is null or sc_a is null)`,
-      ['jc' + m.matchId, m.homeScore, m.awayScore, String(m.matchId),
+       where id = $1 and (st <> 'ft' or sc_h is null or sc_a is null)`,
+      [r.id, m.homeScore, m.awayScore, String(m.matchId),
         m.homeHalfScore == null ? null : m.homeHalfScore,
         m.awayHalfScore == null ? null : m.awayHalfScore]);
-    out.updated += r.rowCount;
+    out.updated += u.rowCount;
   }
   out.time = new Date().toISOString();
   return out;

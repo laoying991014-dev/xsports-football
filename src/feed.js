@@ -567,6 +567,7 @@ async function syncResultsEspn(pool, opts) {
   for (const m of all) {
     const ms = kickoffMs(m.day, m.time);
     if (ms == null) continue;
+    if (ms - nowMs > 10 * 60 * 1000) continue; // 还没开球的未来场次，不写赛果
     if (nowMs - ms > maxAge) continue; // 只补近 6 天
     cand.push({ id: m.id, lg: m.lg, h: m.h, a: m.a, ms, st: m.st, sh: m.sc_h, sa: m.sc_a });
   }
