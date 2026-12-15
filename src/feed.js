@@ -525,6 +525,7 @@ const ESPN_SLUG = {
   '欧罗巴': 'uefa.europa', '欧联': 'uefa.europa', '欧协联': 'uefa.conference', '英冠': 'eng.2',
   '法乙': 'fra.2', '西乙': 'esp.2', '意乙': 'ita.2', '德乙': 'ger.2', '荷甲': 'ned.1',
   '葡超': 'por.1', '比甲': 'bel.1', '丹超': 'den.1', '澳超': 'aus.1',
+  '日职': 'jpn.1', '美职': 'usa.1', '挪超': 'nor.1', '荷乙': 'ned.2', '法国甲级联赛': 'fra.1',
 };
 const ESPN_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const ESPN_HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept': 'application/json' };

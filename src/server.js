@@ -387,6 +387,7 @@ app.get('/api/cron/tick', async (req, res) => {
   let pruned = null;
   try { pruned = await pruneOldMatches(); } catch (e) { pruned = { error: e.message }; }
   const triggered = await maybeSyncJcResults(10 * 60 * 1000);
+  try { await maybeSyncResults(); } catch (e) { /* 忽略单次失败 */ }
   let daily = null;
   try { daily = await maybeDailySync(); } catch (e) { daily = { status: 'error', error: e.message }; }
   res.json({ ok: true, db: 'up', phase, pruned, sync: triggered ? 'triggered' : 'skipped', daily, time: new Date().toISOString() });
@@ -1597,7 +1598,7 @@ async function maybeSyncResults() {
   try {
     const last = await getSetting('results_last');
     const ms = last && last.checkedAt ? new Date(last.checkedAt).getTime() : 0;
-    if (Date.now() - ms < 45 * 60 * 1000) return;
+    if (Date.now() - ms < 10 * 60 * 1000) return;
     runResultsSync().catch(() => {});
   } catch (e) { /* 忽略 */ }
 }

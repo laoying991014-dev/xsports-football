@@ -16,6 +16,9 @@ const CN_ALIAS = {
   '阿尔克马': '阿尔克马尔', '名古屋鲸': '名古屋鲸八', '札幌冈萨': '札幌冈萨多',
   '博德闪耀': '博多格林特', '里斯本': '葡萄牙体育', '莱比锡红牛': 'RB莱比锡',
   '莱红牛': 'RB莱比锡', '云达不来梅': '云达不莱梅', 'PSV埃因霍温': '埃因霍温',
+  '纽喷气机': '纽卡斯尔喷气机', '埃沃斯堡': '埃尔弗斯贝格', '巴黎圣曼': '巴黎圣日尔曼',
+  '曼城': '曼彻斯特城', '马竞': '马德里竞技', '巴伦西亚': '瓦伦西亚',
+  '葡国民': '葡萄牙国民', '赫塔费': '赫塔菲',
 };
 
 const BASE = 'https://slb.haoyun999.cn/api';
@@ -91,6 +94,17 @@ async function fetchMore(matchId) {
 function num(v) {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/* 赛果短名 vs 库内全名：精确相等 / 互为子串 / 别名命中，任一即视为同队 */
+function nameCompat(src, db) {
+  if (!src || !db) return false;
+  if (src === db) return true;
+  const a = String(src).replace(/\s+/g, '');
+  const b = String(db).replace(/\s+/g, '');
+  if (!a || !b) return false;
+  if (b.includes(a) || a.includes(b)) return true;
+  return CN_ALIAS[src] === db || CN_ALIAS[db] === src;
 }
 
 /* 竞彩全玩法 → 平台 odds 结构
@@ -291,9 +305,9 @@ async function syncJcResults(pool) {
 
     // 守卫 2：比赛日期必须与赛果一致，避免旧 matchId 被复用后把旧比分写到新场次
     if (r.day !== k.day) { out.skippedMismatch += 1; continue; }
-    // 守卫 3：主客队必须对应，防止跨库/跨天复用造成的错配
-    const homeOk = !!r.hcn && (r.hcn === m.home || r.hcn === m.home1);
-    const awayOk = !!r.acn && (r.acn === m.away || r.acn === m.away1);
+    // 守卫 3：主客队必须对应（短名/全名/别名互通），防止跨库/跨天复用造成的错配
+    const homeOk = nameCompat(m.home, r.hcn) || nameCompat(m.home1, r.hcn);
+    const awayOk = nameCompat(m.away, r.acn) || nameCompat(m.away1, r.acn);
     if (!homeOk || !awayOk) { out.skippedMismatch += 1; continue; }
 
     const u = await pool.query(
