@@ -526,7 +526,13 @@ const ESPN_SLUG = {
   '法乙': 'fra.2', '西乙': 'esp.2', '意乙': 'ita.2', '德乙': 'ger.2', '荷甲': 'ned.1',
   '葡超': 'por.1', '比甲': 'bel.1', '丹超': 'den.1', '澳超': 'aus.1',
   '日职': 'jpn.1', '美职': 'usa.1', '挪超': 'nor.1', '荷乙': 'ned.2', '法国甲级联赛': 'fra.1',
+  '欧洲协会联赛': 'uefa.conference', '英联赛杯': 'eng.league_cup', '意大利杯': 'ita.coppa_italia',
+  '荷兰杯': 'ned.cup', '德国杯': 'ger.dfb_pokal', '法国杯': 'fra.coupe_de_france',
+  '国王杯': 'esp.copa_del_rey', '杯赛': 'fifa.intercontinental_cup',
 };
+/* 未映射联赛（多为杯赛）的兜底候选比分板 */
+const CUP_FALLBACK_SLUGS = ['fifa.intercontinental_cup', 'eng.league_cup', 'ita.coppa_italia',
+  'ned.cup', 'ger.dfb_pokal', 'fra.coupe_de_france', 'esp.copa_del_rey', 'eng.fa_cup', 'uefa.conference'];
 const ESPN_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const ESPN_HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept': 'application/json' };
 
@@ -578,14 +584,24 @@ async function syncResultsEspn(pool, opts) {
   const tmap = new Map(teams.map((t) => [t.id, t]));
 
   const bySlug = new Map();
+  const unmapped = [];
   for (const c of cand) {
     const slug = ESPN_SLUG[c.lg] || '';
-    if (!slug) continue;
+    if (!slug) { unmapped.push(c); continue; }
     if (!bySlug.has(slug)) bySlug.set(slug, { cands: [], dates: new Set() });
     const g = bySlug.get(slug);
     g.cands.push(c);
     g.dates.add(espnDate(c.ms));
     g.dates.add(espnDate(c.ms - 3 * 3600 * 1000));
+  }
+
+  // 联赛没有映射时（多为杯赛），额外拉一遍常见杯赛比分板，交给跨联赛兜底匹配
+  if (unmapped.length) {
+    for (const slug of CUP_FALLBACK_SLUGS) {
+      if (!bySlug.has(slug)) bySlug.set(slug, { cands: [], dates: new Set() });
+      const g = bySlug.get(slug);
+      for (const c of unmapped) { g.dates.add(espnDate(c.ms)); g.dates.add(espnDate(c.ms - 3 * 3600 * 1000)); }
+    }
   }
 
   const updated = [];
@@ -619,35 +635,42 @@ async function syncResultsEspn(pool, opts) {
     }
     for (const c of g.cands) {
       const th = tmap.get(c.h), ta = tmap.get(c.a);
+      // 主客可能在库内是反的（不同来源开赛顺序不同），两个方向都要试
+      let flipped = false;
       const scoreEv = (ev) => {
         if (Math.abs(c.ms - ev.ms) > 2 * 3600 * 1000) return -1;
-        return teamMatchScore(ev.home, th) + teamMatchScore(ev.away, ta);
+        const straight = teamMatchScore(ev.home, th) + teamMatchScore(ev.away, ta);
+        const swapped = teamMatchScore(ev.away, th) + teamMatchScore(ev.home, ta);
+        if (swapped > straight) return -swapped; // 负值表示主客需对调
+        return straight;
       };
       let best = null, bestScore = 0;
       for (const ev of events) {
-        const s = scoreEv(ev);
-        if (s > bestScore) { bestScore = s; best = ev; }
+        const raw = scoreEv(ev), s = Math.abs(raw);
+        if (s > bestScore) { bestScore = s; best = ev; flipped = raw < 0; }
       }
       // 本联赛没对上：跨联赛全局按时间 + 队名再回退一次
       if (!best || bestScore < 1.0) {
-        let gScore = 0;
+        let gBest = null, gScore = 0, gFlip = false;
         for (const ev of globalEvents) {
-          const s = scoreEv(ev);
-          if (s > gScore) { gScore = s; best = ev; }
+          const raw = scoreEv(ev), s = Math.abs(raw);
+          if (s > gScore) { gScore = s; gBest = ev; gFlip = raw < 0; }
         }
-        if (gScore < 1.0) best = null; else bestScore = gScore;
+        if (gScore >= 1.0) { best = gBest; bestScore = gScore; flipped = gFlip; } else best = null;
       }
       if (!best || bestScore < 1.0) {
         const near = events.filter((ev) => Math.abs(c.ms - ev.ms) <= 2 * 3600 * 1000);
-        if (near.length === 1) best = near[0];
+        if (near.length === 1) { best = near[0]; flipped = false; }
       }
       if (!best || !best.finished) continue;
       if (!Number.isFinite(best.hs) || !Number.isFinite(best.as)) continue;
+      const sh = flipped ? Number(best.as) : Number(best.hs);
+      const sa = flipped ? Number(best.hs) : Number(best.as);
       const wr = await pool.query(
         "update matches set st='ft', sc_h=$1, sc_a=$2, min=90 where id=$3 and (st<>'ft' or sc_h is null or sc_a is null)",
-        [Number(best.hs), Number(best.as), c.id]
+        [sh, sa, c.id]
       );
-      if (wr.rowCount) updated.push({ id: c.id, lg: c.lg, home: best.home, away: best.away, score: `${best.hs}:${best.as}` });
+      if (wr.rowCount) updated.push({ id: c.id, lg: c.lg, home: best.home, away: best.away, score: `${sh}:${sa}` });
     }
   }
   return { ok: true, updated, requests, time: new Date().toISOString() };
