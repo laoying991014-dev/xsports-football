@@ -108,6 +108,8 @@ const COLORS = [  ['#6CABDD', '#122A4A'], ['#EF0107', '#4A0A06'], ['#DA291C', '#
 function norm(s) {
   return String(s == null ? '' : s)
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[æœ]/g, 'ae').replace(/ø/g, 'o').replace(/ł/g, 'l')
+    .replace(/[đð]/g, 'd').replace(/þ/g, 'th').replace(/ß/g, 'ss')
     .toLowerCase()
     .replace(/&/g, ' ')
     .replace(/\b(fc|cf|afc|ac|ssc|as|sk|fk|cd|ud|ca|sc|club|calcio|de|sv|vfb|vfl|tsg|bsc)\b/g, ' ')
@@ -511,8 +513,8 @@ const ESPN_SLUG = {
   PORTUGAL_PRIMIERA_LIGA: 'por.1', SPAIN_LA_LIGA_2: 'esp.2', ITALY_SERIE_B: 'ita.2',
   GERMANY_BUNDESLIGA_2: 'ger.2', FRANCE_LIGUE_2: 'fra.2', EFL_CHAMPIONSHIP: 'eng.2',
   EFL_LEAGUE_ONE: 'eng.3', EFL_LEAGUE_TWO: 'eng.4',
-  UEFA_EUROPA_LEAGUE: 'uefa.europa', UEFA_EUROPA_CONFERENCE_LEAGUE: 'uefa.conference',
-  UEFA_CONFERENCE_LEAGUE: 'uefa.conference', UEFA_CHAMPS_LEAGUE: 'uefa.champions',
+  UEFA_EUROPA_LEAGUE: 'uefa.europa', UEFA_EUROPA_CONFERENCE_LEAGUE: 'uefa.europa.conf',
+  UEFA_CONFERENCE_LEAGUE: 'uefa.europa.conf', UEFA_CHAMPS_LEAGUE: 'uefa.champions',
   UEFA_NATIONS_LEAGUE: 'uefa.nations',
   USA_MLS: 'usa.1', USA_USL_CHAMPIONSHIP: 'usa.2', MEXICO_LIGA_MX: 'mex.1',
   BRAZIL_SERIE_A: 'bra.1', BRAZIL_CAMPEONATO: 'bra.1', ARGENTINA_LIGA_PROFESIONAL: 'arg.1',
@@ -522,17 +524,17 @@ const ESPN_SLUG = {
   POLAND_EKSTRAKLASA: 'pol.1', RUSSIA_PREMIER_LEAGUE: 'rus.1', AUSTRALIA_ALEAGUE: 'aus.1',
   TURKEY_SUPER_LIG: 'tur.1',
   ENGLAND_CHAMPIONSHIP: 'eng.2', SPAIN_SEGUNDA_DIVISION: 'esp.2', GERMANY_2_BUNDESLIGA: 'ger.2',
-  '欧罗巴': 'uefa.europa', '欧联': 'uefa.europa', '欧协联': 'uefa.conference', '英冠': 'eng.2',
+  '欧罗巴': 'uefa.europa', '欧联': 'uefa.europa', '欧协联': 'uefa.europa.conf', '英冠': 'eng.2',
   '法乙': 'fra.2', '西乙': 'esp.2', '意乙': 'ita.2', '德乙': 'ger.2', '荷甲': 'ned.1',
   '葡超': 'por.1', '比甲': 'bel.1', '丹超': 'den.1', '澳超': 'aus.1',
   '日职': 'jpn.1', '美职': 'usa.1', '挪超': 'nor.1', '荷乙': 'ned.2', '法国甲级联赛': 'fra.1',
-  '欧洲协会联赛': 'uefa.conference', '英联赛杯': 'eng.league_cup', '意大利杯': 'ita.coppa_italia',
+  '欧洲协会联赛': 'uefa.europa.conf', '英联赛杯': 'eng.league_cup', '意大利杯': 'ita.coppa_italia',
   '荷兰杯': 'ned.cup', '德国杯': 'ger.dfb_pokal', '法国杯': 'fra.coupe_de_france',
   '国王杯': 'esp.copa_del_rey', '杯赛': 'fifa.intercontinental_cup',
 };
 /* 未映射联赛（多为杯赛）的兜底候选比分板 */
 const CUP_FALLBACK_SLUGS = ['fifa.intercontinental_cup', 'eng.league_cup', 'ita.coppa_italia',
-  'ned.cup', 'ger.dfb_pokal', 'fra.coupe_de_france', 'esp.copa_del_rey', 'eng.fa_cup', 'uefa.conference'];
+  'ned.cup', 'ger.dfb_pokal', 'fra.coupe_de_france', 'esp.copa_del_rey', 'eng.fa_cup', 'uefa.europa.conf'];
 const ESPN_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const ESPN_HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept': 'application/json' };
 
