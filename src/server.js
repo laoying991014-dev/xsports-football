@@ -480,7 +480,11 @@ app.get('/api/bootstrap', async (req, res, next) => {
     const logoMap = {};
     for (const t of teams.rows) {
       teamMap[t.id] = { cn: t.cn, en: t.en, ab: t.ab, c1: t.c1, c2: t.c2 };
-      if (t.logo) logoMap[t.id] = '/api/logo/' + t.id + '?v=6';
+      if (t.logo) {
+        // 版本号取队徽 URL 的短哈希：以后单独换某支球队的徽标会自动换 URL，绕过浏览器 7 天不可变缓存
+        const lv = crypto.createHash('md5').update(t.logo).digest('hex').slice(0, 6);
+        logoMap[t.id] = '/api/logo/' + t.id + '?v=' + lv;
+      }
     }
     const matchList = matches.rows.map((m) => ({
       id: m.id, lg: m.lg, h: m.h, a: m.a, st: m.st, min: m.min || 0,
